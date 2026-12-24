@@ -122,31 +122,36 @@ const Wallet = {
   tell(c) { this.cloud = c; this.changed(); },
   begun(M) { return !!(M.stars.length || M.got.length || M.gems || M.coins || M.own.length || M.elo > 100 || M.asc.n || M.tut); },
   async remote() {
-    if (!window.claude?.use) return; this.tell('wait');
+    if (!window.claude?.use) { if (!Login.on) return; this.ladder = Login.db; if (!Login.me) return this.uid && this.out(); this.tell('wait'); this.uid = Login.me.uid; this.spot = Login.db.doc('saves/' + this.uid); try { await this.meet(); } catch (e) { this.later(); } return; } this.tell('wait');
     try {
       const u = await window.claude.use('user'), id = await u?.id(), db = id && await window.claude.use('db'); if (!db) return this.tell('off'); this.uid = String(id); this.ladder = db; this.spot = db.doc('data/users/' + id + '/wallet'); await this.meet();
     } catch (e) { this.later(); }
   },
   /* Put this browser's save and the account's side by side, and settle which one goes on. */
   async meet() {
-    const s = await Promise.race([this.spot.get(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000))]), cached = !!s.metadata?.fromCache; if (cached && !s.exists) return this.later();
-    if (this.me.owner && this.me.owner !== this.uid) { try { localStorage.setItem('duelchess.wallet.' + this.me.owner, JSON.stringify(this.me)); } catch (e) {} this.me = FRESH(); } // someone else played here: their save waits for them
+    const spot = this.spot, s = await Promise.race([this.spot.get(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000))]), cached = !!s.metadata?.fromCache; if (spot !== this.spot) return; if (cached && !s.exists) return this.later();
+    if (this.me.owner && this.me.owner !== this.uid) { try { localStorage.setItem('duelchess.wallet.' + this.me.owner, JSON.stringify(this.me)); } catch (e) {} this.me = FRESH(); const k = 'duelchess.wallet.' + this.uid; try { const o = JSON.parse(localStorage.getItem(k)); if (o) this.me = this.clean(o); localStorage.removeItem(k); } catch (e) {} } // someone else played here: their save waits for them, and one that waited for this player comes back
     if (!s.exists) { this.me.owner = this.uid; return this.settle(); }
     const D = s.data(), t = +D.t || 0, R = Object.assign(this.clean(D), { owner: this.uid, base: t }); if (t === this.me.base || (cached && t < this.me.base)) { this.me.owner = this.uid; return this.settle(); }
-    if (!this.begun(this.me) || this.me.t === t || (this.me.base && this.me.t <= this.me.base)) { this.me = R; return this.settle(); }
+    const same = o => JSON.stringify({ ...o, t: 0, base: 0, owner: '', nick: '' }); if (same(this.me) === same(R) || !this.begun(this.me) || this.me.t === t || (this.me.base && this.me.t <= this.me.base)) { this.me = R; return this.settle(); }
     this.other = R; this.tell('clash'); this.ask(this.me, R);
   },
   /* The player chose: the account's save, or the one in this browser. */
   pick(theirs) { const R = this.other; if (!R) return; this.other = null; try { localStorage.setItem('duelchess.before', JSON.stringify(theirs ? this.me : R)); } catch (e) {} if (theirs) this.me = R; else { this.me.owner = this.uid; this.me.base = R.t; this.me.t = Date.now(); } this.settle(); },
-  settle() { this.doc = this.spot; this.savedAt = this.me.base; this.local(); this.tell('on'); if (this.me.t && this.me.t !== this.me.base) this.push(); },
-  later() { this.tell('error'); clearTimeout(this.retry); this.retry = setTimeout(() => this.doc ? this.push() : this.spot ? this.meet().catch(() => this.later()) : this.remote(), 30000); },
+  settle() { this.doc = this.spot; this.savedAt = this.me.base; this.local(); this.tell('on'); if (this.me.t && this.me.t !== this.me.base) this.push(); this.post(); },
+  /* Nobody is signed in any more. */
+  out() { clearTimeout(this.retry); clearTimeout(this.repost); clearTimeout(this.soon); this.soon = 0; this.uid = ''; this.spot = this.doc = this.other = null; this.dirty = false; this.tell('off'); },
+  /* Signing out: everything has to be in the account first. False when it could not be saved. */
+  async leave() { if (this.cloud === 'clash') return false; clearTimeout(this.soon); this.soon = 0; if (this.doc && this.me.t !== this.me.base) await this.push(); for (let i = 0; this.saving && i < 80; i++) await new Promise(r => setTimeout(r, 250)); return !!this.doc && this.cloud === 'on' && this.me.t === this.me.base; },
+  gone() { try { localStorage.removeItem('duelchess.before'); localStorage.removeItem('duelchess.wallet.' + this.uid); } catch (e) {} this.me = FRESH(); this.local(); this.out(); },
+  later() { if (Login.on && !window.claude?.use && !Login.me) return this.out(); this.tell('error'); clearTimeout(this.retry); this.retry = setTimeout(() => this.doc ? this.push() : this.spot ? this.meet().catch(() => this.later()) : this.remote(), 30000); },
   /* Back on this page after a while: pick up what was played on another computer, if nothing here is waiting to be saved. */
   async again() { if (!this.doc || this.cloud !== 'on' || this.saving || this.soon || this.me.t !== this.me.base || !this.idle()) return; try { const s = await this.doc.get(), t = s.exists && +s.data().t; if (t && !s.metadata?.fromCache && t !== this.me.base && this.me.t === this.me.base && this.idle()) { this.me = Object.assign(this.clean(s.data()), { owner: this.uid, base: t }); this.savedAt = t; this.local(); this.changed(); } } catch (e) {} },
   local() { try { localStorage.setItem('duelchess.wallet', JSON.stringify(this.me)); } catch (e) {} },
   async push() {
-    if (!this.doc) return; this.dirty = true; if (this.saving) return; this.saving = true; let ok = true;
-    try { while (this.dirty) { this.dirty = false; const { base, owner, ...o } = this.me; await this.doc.set(JSON.parse(JSON.stringify(o))); this.me.base = this.savedAt = o.t; this.local(); } } catch (e) { ok = false; }
-    this.saving = false; if (!ok) this.later(); else if (this.cloud !== 'on') this.tell('on'); else this.drawn?.();
+    if (!this.doc) return; this.dirty = true; if (this.saving) return; this.saving = true; let ok = true; const doc = this.doc;
+    try { while (this.dirty) { this.dirty = false; const { base, owner, ...o } = this.me; await doc.set(JSON.parse(JSON.stringify(o))); if (doc !== this.doc) break; this.me.base = this.savedAt = o.t; this.local(); } } catch (e) { ok = e.code || false; }
+    this.saving = false; if (doc !== this.doc) return; if (ok === 'changed') { this.doc = null; return this.meet().catch(() => this.later()); } /* played on another computer meanwhile */ if (ok !== true) this.later(); else if (this.cloud !== 'on') this.tell('on'); else this.drawn?.();
   },
   /* A save as a line of text, to carry between copies of the game that share no account. */
   async code() {
@@ -163,7 +168,8 @@ const Wallet = {
   /* The save that was last replaced or reset in this browser, if it belongs to whoever is playing now. */
   before() { try { const o = JSON.parse(localStorage.getItem('duelchess.before')); return o && (!o.owner || !this.me.owner || o.owner === this.me.owner) && this.begun(this.clean(o)) ? this.clean(o) : null; } catch (e) { return null; } },
   /* Start from nothing, in this browser and in the account. adopt keeps the old save, so it can be brought back. */
-  reset() { this.adopt(FRESH()); if (this.ladder && this.uid) this.ladder.doc('ladder/' + this.uid).delete?.()?.catch?.(() => {}); },
+  reset() { this.adopt(FRESH()); this.unpost(); },
+  unpost() { return this.posting = (this.posting || Promise.resolve()).then(async () => { if (!this.doc || this.me.elo > MINELO || this.me.w + this.me.l) return; try { await this.ladder.doc('ladder/' + this.uid).delete(); } catch (e) { setTimeout(() => this.unpost(), 30000); } }); },
   /* For testing: a save with everything bought, cleared and unlocked. test: marks it, so its rating stays off the shared leaderboard. */
   maxed() {
     const all = Object.fromEntries(NODES.map(q => [q.id, q.ranks])), each = f => Object.fromEntries([1, 2, 3, 4, 5, 6].map(t => [t, f(t)])), army = [0, 2, 2, 4, 4, 3, 1], stat = {};
@@ -172,7 +178,7 @@ const Wallet = {
       own: Object.keys(SHOP).flatMap(k => Object.keys(SHOP[k].items).filter(i => SHOP[k].items[i].p).flatMap(i => PERPIECE[k] ? [1, 2, 3, 4, 5, 6].map(t => this.tag(k, i, t)) : [this.tag(k, i)])) });
   },
   /* Carry on from another save. The one it replaces is kept once in this browser. */
-  adopt(o) { const b = this.before(); if (!this.me.test || !b || b.test || b.t === o.t) try { localStorage.setItem('duelchess.before', JSON.stringify(this.me)); } catch (e) {} /* a test save never pushes out the real one that is being kept */ const { owner, base } = this.me; this.me = Object.assign(o, { owner, base }); this.save(); this.flush(); },
+  adopt(o) { const b = this.before(); if (!this.me.test || !b || b.test || b.t === o.t) try { localStorage.setItem('duelchess.before', JSON.stringify(this.me)); } catch (e) {} /* a test save never pushes out the real one that is being kept */ const { owner, base } = this.me; this.me = Object.assign(o, { owner, base }); this.save(); this.flush(); this.post(); },
   /* Saved on this computer at once. The copy that follows you to other computers goes up a little later, so a round of shopping is one upload. */
   save() { this.me.t = Date.now(); this.local(); if (this.doc) this.soon = this.soon || setTimeout(() => this.flush(), 12000); this.changed(); },
   flush() { if (!this.soon) return; clearTimeout(this.soon); this.soon = 0; this.push(); },
@@ -210,9 +216,9 @@ const Wallet = {
   autoCost(t) { return this.me.auto[t] ? 0 : AUTOGOLD[t]; },
   buyAuto(t) { const p = this.autoCost(t); if (!p || !this.can(p)) return false; this.me.coins -= p; this.me.auto[t] = 1; this.save(); return true; },
   /* A rated result. Also puts the new rating on the shared leaderboard, when there is one. */
-  rated(foe, w) { const M = this.me, d = eloGain(M.elo, foe, w); M.elo += d; M.best = Math.max(M.best, M.elo); if (w === 1) M.w++; else if (!w) M.l++; M.pend = 0; this.save(); this.post(); return d; },
-  async post() { if (!this.ladder || !this.uid || this.me.test || !(this.me.w + this.me.l)) return; try { await this.ladder.doc('ladder/' + this.uid).set({ nick: this.me.nick || 'Player', elo: this.me.elo, w: this.me.w, l: this.me.l, look: this.look }); } catch (e) {} },
-  async top() { if (!this.ladder) return null; if (this.topAt && Date.now() - this.topAt < 180000) return this.topL; try { const s = await this.ladder.collection('ladder').orderBy('elo', 'desc').limit(50).get(); this.topAt = Date.now(); return this.topL = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { return null; } },
+  rated(foe, w) { const M = this.me, d = eloGain(M.elo, foe, w); M.elo = Math.min(4000, M.elo + d); M.best = Math.max(M.best, M.elo); if (w === 1) M.w++; else if (!w) M.l++; M.pend = 0; this.save(); this.post(); return d; },
+  post() { return this.posting = (this.posting || Promise.resolve()).then(async () => { const M = this.me; clearTimeout(this.repost); if (!this.doc || M.test || !(M.elo > MINELO || M.w + M.l)) return; try { await this.ladder.doc('ladder/' + this.uid).set({ nick: M.nick || 'Player', elo: M.elo, w: M.w, l: M.l, look: this.look }); } catch (e) { this.repost = setTimeout(() => this.post(), 30000); } }); },
+  async top() { if (!this.ladder) return null; if (this.topAt && Date.now() - this.topAt < 180000) return this.topL; try { const s = await this.ladder.collection('ladder').orderBy('elo', 'desc').limit(50).get(); this.topAt = Date.now(); return this.topL = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { return this.topL || null; } },
   earn(n, g = 0) { this.me.coins += n; this.me.gems += g; this.save(); }
 };
-Wallet.load(); addEventListener('pagehide', () => Wallet.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden) Wallet.flush(); else Wallet.again(); });
+Wallet.load(); addEventListener('storage', e => { if (e.key !== 'duelchess.wallet' || !e.newValue) return; try { const o = Wallet.clean(JSON.parse(e.newValue)); if (o.t > Wallet.me.t && o.owner === Wallet.me.owner) { Wallet.me = o; Wallet.changed(); } } catch (x) {} }); addEventListener('pagehide', () => Wallet.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden) Wallet.flush(); else Wallet.again(); });

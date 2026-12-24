@@ -5,7 +5,7 @@ function gate(quiet = 400) { let at = 0, was = ''; return (sig, urgent) => { con
 /* Online play. Two pages meet in a named room and each keeps one small object of absolute state there, so a lost message never matters.
    Whoever created the game runs the fights and shares what happens; the other page sends its controls and draws the result. */
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const num = (v, a = -1e6, b = 1e6) => Math.max(a, Math.min(b, Number.isFinite(+v) ? +v : 0));
+const num = (v, a = -1e6, b = 1e6) => { v = typeof v === 'number' || typeof v === 'string' ? +v : 0; return Math.max(a, Math.min(b, Number.isFinite(v) ? v : 0)); }, txt = v => typeof v === 'string' ? v : '';
 
 /* Stand-in for the online room when the game runs from this computer: links tabs of one browser. */
 function tabRoom(name) {
@@ -44,7 +44,7 @@ const Online = {
   },
   open(rk) { return (this.lobby?.peers() || []).filter(p => !p.sameTab && /^[a-z0-9]{5}$/.test(p.presence?.open?.code || '') && !!p.presence.open.rk === rk); },
   seekers() { return this.open(true).map(p => ({ code: p.presence.open.code, elo: num(p.presence.open.elo, 100, 4000) })); },
-  games() { return this.open(false).map(p => ({ code: p.presence.open.code, nick: String(p.presence.open.nick || 'Someone').slice(0, 18) })); },
+  games() { return this.open(false).map(p => ({ code: p.presence.open.code, nick: (txt(p.presence.open.nick) || 'Someone').slice(0, 18) })); },
   offer(o) { this.lobby?.presence({ open: o }).catch(() => {}); }
 };
 
@@ -70,7 +70,7 @@ class Match {
       if (this.opp) { void this.partner; this.onstart?.(); }
     } else void this.partner;
   }
-  get nickname() { return String(this.partner.nick || '').slice(0, 18) || 'Opponent'; }
+  get nickname() { return txt(this.partner.nick).slice(0, 18) || 'Opponent'; }
   /* Resolve once check() gives something; never after the match is closed. */
   until(check) { return new Promise(r => { const go = () => { if (this.dead) return clearInterval(i); const v = check(); if (v) { clearInterval(i); r(v); } }; const i = setInterval(go, 40); go(); }); }
   close() { if (this.dead) return; this.dead = true; clearInterval(this.timer); const r = this.room; setTimeout(() => { try { r?.leave()?.catch?.(() => {}); } catch (e) {} }, 700); }
@@ -88,7 +88,7 @@ const packDuel = (D, tag) => ({ n: tag, t: r2(D.t), w: D.over ? D.winner : -1, o
 class RemoteDuel extends Duel {
   constructor(a, b, me, o) { super(a, b, o); this.me = me; this.at = null; this.maxId = 0; }
   apply(d) {
-    if (d === this.at || !Array.isArray(d.f) || d.f.length !== 2 || !Array.isArray(d.s)) return; const first = !this.at, back = !first && num(d.t) < num(this.at.t) - .5; this.at = d; if (back) { this.over = false; this.winner = -1; this.f.forEach(f => f.mode = 'idle'); this.maxId = 0; this.shots = []; } this.t = num(d.t, 0, 999);
+    if (d === this.at || !Array.isArray(d.f) || d.f.length !== 2 || !Array.isArray(d.s) || !d.s.every(Array.isArray) || !d.f.every(q => Array.isArray(q) && q.length > 14 && q.every(Number.isFinite))) return; const first = !this.at, back = !first && num(d.t) < num(this.at.t) - .5; this.at = d; if (back) { this.over = false; this.winner = -1; this.f.forEach(f => f.mode = 'idle'); this.maxId = 0; this.shots = []; } this.t = this.seen = num(d.t, 0, 999); /* seen: the moment of the fight this page is showing */
     d.f.forEach((q, i) => {
       const f = this.f[i], v = q.map(x => num(x)); f.gx = v[0]; f.gz = v[1]; f.wx = v[2]; f.wz = v[3]; f.ga = v[4]; f.gp = v[11] || 0; f.gy = Math.max(0, Math.min(20, v[13] || 0)); f.firing = !!v[10]; if (i !== this.me) f.scope = !!v[12]; f.wl = Math.max(-1, Math.min(1, v[14] || 0));
       const hp = Math.max(0, Math.min(f.max, v[5])); if (hp < f.hp - .01 && !first) { f.hurt = .16; const o = this.f[1 - i], l = Math.hypot(f.x - o.x, f.z - o.z) || 1; this.ev.push({ k: 'hit', i, x: f.x, y: f.y + f.s.tall * .6, z: f.z, dx: (f.x - o.x) / l, dz: (f.z - o.z) / l, dmg: f.hp - hp }); } f.hp = hp;
@@ -106,7 +106,7 @@ class RemoteDuel extends Duel {
   /* Only the page that runs the fight decides what breaks and who that hurts. */
   dent() {} bang() {}
   step(dt, inputs) {
-    if (!this.at) return;
+    if (!this.at) return; this.seen += dt;
     this.f.forEach((f, i) => { const mine = i === this.me, v = f.s.spd, inp = mine ? { ...inputs[i], fire: false } : { mx: (f.wx || 0) / v, mz: (f.wz || 0) / v, scope: false, lean: f.wl }, sc = f.scope, on = f.firing; this.fighter(f, this.f[1 - i], inp, dt); f.firing = on; if (!mine) f.scope = sc; const k = 1 - Math.exp(-(mine ? 5 : 14) * dt); f.gx += (f.wx || 0) * dt; f.gz += (f.wz || 0) * dt; f.x += (f.gx - f.x) * k; f.z += (f.gz - f.z) * k; if (!mine || Math.abs(f.gy - f.y) > 1.6) { f.y += ((f.gy || 0) - f.y) * k; f.vy = 0; } if (!mine) { f.a += wrap(f.ga - f.a) * k; f.p += (f.gp - f.p) * k; } });
     this.shots = this.shots.filter(s => {
       const L = s.g.speed * dt, dx = s.sx * L, dy = s.sy * L, dz = s.sz * L, foe = this.f[1 - s.o]; s.t += dt; const t = this.cast(s.x, s.y, s.z, dx, dy, dz); if (t <= 1) { this.ev.push({ k: 'wood', x: s.x + dx * t, y: s.y + dy * t, z: s.z + dz * t, of: this.struck.kind }); return false; }

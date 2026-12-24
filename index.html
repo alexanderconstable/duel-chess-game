@@ -91,6 +91,26 @@
   <div id="accme"></div>
   <p id="accsave"></p>
   <div class="row"><button type="button" id="accnow" class="main" hidden>Save now</button><button type="button" id="accpick" class="main" hidden>Pick a save</button><button type="button" id="accgo" class="main" hidden>Open the version with sign-in</button></div>
+  <form id="login" hidden>
+    <h3>Sign in</h3>
+    <label class="field">Username or email<input id="lname" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200" required><small></small></label>
+    <label class="field">Password<input id="lword" name="password" type="password" autocomplete="current-password" maxlength="200" required><small></small></label>
+    <label class="check"><input type="checkbox" id="lsee">Show password</label>
+    <button class="main" id="lgo">Sign in</button>
+    <p id="lsay" role="alert"></p>
+    <div class="row"><button type="button" id="lswap">Create an account</button><button type="button" id="lforgot">Forgot password</button></div>
+  </form>
+  <div id="lme" hidden>
+    <div class="row"><button type="button" id="lout">Sign out</button><button type="button" id="lpass">Change password</button><button type="button" id="ldel" class="red">Delete account</button></div>
+    <form id="lsure" hidden>
+      <h3></h3><p class="hint"></p>
+      <input type="text" name="username" autocomplete="username" hidden>
+      <label class="field">Your password<input id="lold" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <label class="field" id="lnewbox">New password<input id="lnew" type="password" autocomplete="new-password" minlength="8" maxlength="200"><small>At least 8 characters.</small></label>
+      <div class="row"><button type="button" id="lnot">Cancel</button><button id="lyes"></button></div>
+      <p id="lsure2" role="alert"></p>
+    </form>
+  </div>
   <h3>Move your progress</h3>
   <p class="hint">A save code carries everything you have to another copy of the game.</p>
   <button type="button" id="codeout">Copy my save code</button>
@@ -112,6 +132,7 @@
   </div>
   <div id="rankwait" hidden><p id="rankwaiting"></p><div class="row"><button type="button" id="rankbot2">Play a computer rival</button><button type="button" id="rankstop" class="red">Stop looking</button></div></div>
   <h3>Leaderboard</h3>
+  <p id="laddersay" class="hint" hidden></p>
   <ol id="ladder"></ol>
   <h3>Ranks</h3>
   <div id="ranks"></div>
@@ -217,6 +238,7 @@
 <script src="js/arms.js"></script>
 <script src="js/awards.js"></script>
 <script src="js/ascend.js"></script>
+<script src="js/login.js"></script>
 <script src="js/cosmetics.js"></script>
 <script src="js/world.js"></script>
 <script src="js/music.js"></script>

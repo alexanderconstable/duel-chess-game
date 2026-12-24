@@ -35,14 +35,16 @@ const troop = (t, lv = 1, court = 0) => {
   const plain = typeof lv === 'number' ? lv : lv?.foe, q = plain ? { ...tracksOf(plain), s: foeSkill(plain), alt: lv.alt } : tracksOf(lv), B = LOADOUT[t], W = q.alt && ARMS[t], key = W ? t + ALT : t, L = W ? { ...B, gun: W.gun, note: W.note } : B, K = q.s < 1 ? { p: {}, a: NONE.a } : skillsOf(key, q.s, q.k), p = K.p, X = q.x || {}, C = t === 6 ? court : 0, dm = (1 + DMGUP * (q.w - 1)) * (1 + COURT_DMG * C) * (1 + (q.bl?.d || 0)); /* bl: blessings, see ascend.js */
   for (const k in X) p[k] = (p[k] || 0) + X[k]; for (const k in W?.fx) p[k] = (p[k] || 0) + W.fx[k]; return { ...L, key, alt: W ? 1 : 0, near: W?.near || 0, dm, spark: !!q.bl?.spark, court: C, ab: p, act: K.a, arm: ARMUP * (q.a - 1), hp: Math.round(L.hp * (1 + HPUP * (q.h - 1)) * (1 + (p.hp || 0)) * (1 + COURT_HP * C) * (1 + (q.bl?.h || 0))), spd: L.spd * (1 + (p.spd || 0)), gun: { ...L.gun, dmg: L.gun.dmg * dm, rate: L.gun.rate * (1 + (p.rate || 0)), n: L.gun.n + (p.pellets || 0) } };
 };
-/* Chance that the row piece beats the column piece when both are equally skilled and the same level, measured over simulated duels. */
+/* On the board the piece that attacks does a little more damage. EDGE is what that is worth, in log-odds: an even fight becomes 55 to 45. */
+const ATTACK = .07, EDGE = .2;
+/* Chance that the attacking row piece beats the defending column piece when both are equally skilled and the same level. The numbers were measured over simulated duels without the edge, which is added below. */
 const ODDS = [[],
   [0, .50, .22, .09, .05, .01, .01],
   [0, .78, .50, .22, .15, .01, .01],
   [0, .91, .78, .50, .48, .25, .10],
   [0, .95, .85, .52, .50, .16, .05],
   [0, .99, .99, .75, .84, .50, .18],
-  [0, .99, .99, .90, .95, .82, .50]];
+  [0, .99, .99, .90, .95, .82, .50]].map(r => r.map(p => p && 1 / (1 + (1 - p) / p * Math.exp(-EDGE))));
 const LVEDGE = .075; // how far one troop level shifts the odds (log-odds). What a king's court is worth is in chess.js, which counts the pieces
 const levelOdds = (a, d, la = 1, ld = 1) => { la = levelOf(la); ld = levelOf(ld); const p = Math.max(.01, Math.min(.99, ODDS[a][d])); return la === ld ? ODDS[a][d] : 1 / (1 + (1 - p) / p * Math.exp(-LVEDGE * (la - ld))); };
 
@@ -147,20 +149,28 @@ function stepTo(map, D, f) {
 }
 
 class Duel {
-  /* o: {lv: [attacker level, defender level], court: [pieces standing with each, for kings], map} */
+  /* o: {edge: does attacking pay?, lv: [attacker level, defender level], court: [pieces standing with each, for kings], map} */
   constructor(attacker, defender, o = {}) {
-    this.mod = o.mod || ''; this.map = this.mod === 'open' ? PLAYMAPS : (o.map || 0) % MAPS.length; this.cover = MAPS[this.map].map((c, n) => ({ ...c, n, hp: TOUGH[c.kind] || 0, max: TOUGH[c.kind] || 0 })); this.gone = []; this.nk = this.map; // this fight's own copy: powers add walls to it and shots break it
+    this.edge = o.edge ? ATTACK : 0; this.mod = o.mod || ''; this.map = this.mod === 'open' ? PLAYMAPS : (o.map || 0) % MAPS.length; this.cover = MAPS[this.map].map((c, n) => ({ ...c, n, hp: TOUGH[c.kind] || 0, max: TOUGH[c.kind] || 0 })); this.gone = []; this.nk = this.map; // this fight's own copy: powers add walls to it and shots break it
     const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, veil: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false, lean: 0, lx: 0, lz: 0, ph: 0 }; };
     this.f = [mk(attacker, 0), mk(defender, 1)]; this.t = 0; this.shots = []; this.ev = []; this.over = false; this.winner = -1; this.id = 0; this.bombs = []; this.strikes = []; this.guards = []; this.armHall(o.haz !== false); this.setBoss(o.boss); if (o.hp) this.f.forEach((f, i) => f.hp = Math.max(1, f.max * (o.hp[i] ?? 1)));
   }
   step(dt, inputs) {
-    this.t += dt;
+    this.t += dt; if (this.past) this.remember();
     for (let i = 0; i < 2; i++) this.fighter(this.f[i], this.f[1 - i], inputs[i] || NOINPUT, dt);
     this.bullets(dt); this.extras(dt);
     if (!this.over && this.t >= DUEL_TIME) { const [a, b] = this.f; this.end(a.hp / a.max > b.hp / b.max ? 0 : 1, true); }
   }
-  end(w, time) {
-    this.over = true; this.winner = w; const l = this.f[1 - w], v = this.f[w]; l.mode = 'dead'; v.mode = 'win'; l.mt = v.mt = 0; l.firing = v.firing = false;
+  /* Online, the visitor sees everything a moment late. A shot that says how late (late, in seconds) is checked against where its target stood on the shooter's screen, so aiming well counts the same on both pages. Only the page that runs an online fight keeps the past. */
+  remember() { const P = this.past; P.push({ at: this.t, f: this.f.map(f => ({ t: f.t, s: f.s, x: f.x, y: f.y, z: f.z, vx: f.vx, vz: f.vz, ph: f.ph, a: f.a, lean: f.lean, lx: f.lx, lz: f.lz, inv: f.inv })) }); while (P[0].at < this.t - .5) P.shift(); }
+  was(f, late) { const P = this.past; if (!P?.length || !late) return f; const at = this.t - late; let i = P.length - 1; while (i > 0 && P[i].at > at) i--; return P[i].f[f.i]; }
+  /* The visitor also says where they and their target stood on their own screen (sees: x, y, z, target x, target z). Their bullets start there and meet the target there, within reason: not from far off, and not through a wall. Gives the muzzle's x, y, z and how far the target was from where this page had it. */
+  seat(f, foe, inp) {
+    const q = inp.sees, o = [f.x, f.y, f.z, 0, 0]; if (!q || !this.past) return o; const e = f.s.tall * EYE;
+    if (Math.hypot(q[0] - f.x, q[2] - f.z) < 5 && Math.abs(q[1] - f.y) < 2.5 && this.cast(f.x, f.y + e, f.z, q[0] - f.x, q[1] - f.y, q[2] - f.z) > 1) [o[0], o[1], o[2]] = q;
+    const w = this.was(foe, inp.late), dx = q[3] - w.x, dz = q[4] - w.z; if (Math.hypot(dx, dz) < 4) { o[3] = dx; o[4] = dz; } return o;
+  }
+  end(w, time) {    this.over = true; this.winner = w; const l = this.f[1 - w], v = this.f[w]; l.mode = 'dead'; v.mode = 'win'; l.mt = v.mt = 0; l.firing = v.firing = false;
     this.ev.push({ k: 'ko', i: 1 - w, x: l.x, y: l.y, z: l.z, time });
   }
   /* Damage to a piece of cover. When it breaks it is gone for the rest of the fight, and what stood on it falls. */
@@ -211,8 +221,8 @@ class Duel {
       if (inp.a !== undefined) { f.a = inp.a; f.p = Math.max(-1.3, Math.min(1.3, inp.p || 0)); } this.tilt(f, f.mode === 'idle' && !f.climb ? Math.max(-1, Math.min(1, inp.lean || 0)) : 0, dt);
       f.firing = !!inp.fire; if (ab.ramp) f.heat = Math.max(0, Math.min(1, f.heat + (f.firing ? dt / 3 : -dt)));
       if (inp.fire && f.cool <= 0 && f.mode === 'idle') {
-        f.cool = 1 / (g.rate * (1 + (B ? B.rate : 0))); f.kick = 1; f.count++; if (f.cloak > 0 && !f.veil) { f.cloak = 0; f.boost = 1; f.boostBy = 1; } const big = ab.nth && f.count % ab.nth === 0, sp = g.spread * (f.scope ? (g.n > 2 ? .7 : .3) : 1), y = f.y + f.s.tall * EYE;
-        for (let n = 0; n < g.n; n++) { const r = () => (Math.random() + Math.random() - 1) * sp, a = f.a + r() / Math.max(.3, Math.cos(f.p)), p = f.p + r(), c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: f.x + f.lx, y, z: f.z + f.lz, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home: g.home, m: big ? 3 : 1, b: ab.bounce || 0, pi: ab.pierce || 0 }); }
+        f.cool = 1 / (g.rate * (1 + (B ? B.rate : 0))); f.kick = 1; f.count++; if (f.cloak > 0 && !f.veil) { f.cloak = 0; f.boost = 1; f.boostBy = 1; } const big = ab.nth && f.count % ab.nth === 0, sp = g.spread * (f.scope ? (g.n > 2 ? .7 : .3) : 1), at = this.seat(f, foe, inp), y = at[1] + f.s.tall * EYE;
+        for (let n = 0; n < g.n; n++) { const r = () => (Math.random() + Math.random() - 1) * sp, a = f.a + r() / Math.max(.3, Math.cos(f.p)), p = f.p + r(), c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: at[0] + f.lx, y, z: at[2] + f.lz, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home: g.home, late: inp.late || 0, ox: at[3], oz: at[4], m: big ? 3 : 1, b: ab.bounce || 0, pi: ab.pierce || 0 }); }
         this.ev.push({ k: 'shot', i: f.i });
       }
     }
@@ -240,8 +250,8 @@ class Duel {
       if (s.y + dy < 0) { const q = s.y / -dy; if (q < t) { t = q; k = 'floor'; } }
       for (const G of this.guards) if (G.o !== s.o) { const q = this.pass(s, dx, dy, dz, G); if (q < t && (foe.inv || q <= this.pass(s, dx, dy, dz, foe))) { this.strike(G, s.g.dmg * (s.m || 1), s.o, { x: s.x + dx * q, y: s.y + dy * q, z: s.z + dz * q }); return false; } }
       if (this.lampHit(s, dx, dy, dz)) return false;
-      if (!this.over && !foe.inv && foe.mode !== 'dead') { // closest pass to the enemy during this step
-        const q = this.pass(s, dx, dy, dz, foe), y = s.y + dy * q, head = this.head;
+      let seen = s.late ? this.was(foe, s.late) : foe; if (s.ox || s.oz) seen = { ...seen, x: seen.x + s.ox, z: seen.z + s.oz }; if (!this.over && !seen.inv && foe.mode !== 'dead') { // closest pass to the enemy during this step
+        const q = this.pass(s, dx, dy, dz, seen), y = s.y + dy * q, head = this.head;
         if (q < t) {
           const me = this.f[s.o], X = s.x + dx * q, Z = s.z + dz * q; if (foe.s.ab.evade && Math.random() < foe.s.ab.evade) { this.ev.push({ k: 'miss', i: foe.i, x: X, y, z: Z }); return false; }
           const dmg = s.g.dmg * (s.m || 1) * (head ? HEADSHOT + (me.s.ab.head || 0) : 1) * (this.mod === 'heads' ? head ? 1.8 : .55 : 1); foe.vx += s.sx * dmg * .05; foe.vz += s.sz * dmg * .05;
@@ -264,7 +274,7 @@ class Duel {
   harm(foe, dmg, by, at, shot) {
     if (this.over || foe.mode === 'dead') return; const me = this.f[by], A = me.s.ab, F = foe.s.ab, d = Math.hypot(foe.x - me.x, foe.z - me.z);
     if (!at.raw) {
-      let m = 1 + (me.buff ? me.buff.dmg : 0) + (foe.mark > 0 ? foe.markBy : 0) + (me.boost > 0 ? me.boostBy : 0) + (A.ramp || 0) * me.heat; if (A.under && LOADOUT[foe.t].hp * dps(LOADOUT[foe.t].gun) > LOADOUT[me.t].hp * dps(LOADOUT[me.t].gun)) m += A.under;
+      let m = 1 + (by ? 0 : this.edge) + (me.buff ? me.buff.dmg : 0) + (foe.mark > 0 ? foe.markBy : 0) + (me.boost > 0 ? me.boostBy : 0) + (A.ramp || 0) * me.heat; if (A.under && LOADOUT[foe.t].hp * dps(LOADOUT[foe.t].gun) > LOADOUT[me.t].hp * dps(LOADOUT[me.t].gun)) m += A.under;
       if (A.close && d < 10) m += A.close; if (A.far && d > 18) m += A.far; if (A.finish && foe.hp < foe.max * .35) m += A.finish; if (A.last && me.hp < me.max * .4) m += A.last; if (A.flank && Math.cos(foe.a) * (me.z - foe.z) + Math.sin(foe.a) * (me.x - foe.x) < .35 * d) m += A.flank; if (me.y - foe.y > 1.2) m += HIGH;
       let r = (1 - (foe.s.arm || 0)) * (1 - (F.armor || 0)) * (1 - (foe.buff ? foe.buff.armor || 0 : 0)); if (F.dig && Math.hypot(foe.vx, foe.vz) < 1.2) r *= 1 - F.dig; if (F.stand && foe.hp < foe.max * .4) r *= 1 - F.stand; dmg *= m * r;
     }

@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A player's whole save. Only that player can read or change it.
+    match /saves/{id} {
+      allow get, delete: if request.auth != null && request.auth.uid == id;
+      allow create, update: if request.auth != null && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['t', 'v'])
+        && request.resource.data.t is int
+        && request.resource.data.v is string && request.resource.data.v.size() < 100000;
+    }
+    // One line of the leaderboard. Anyone can read the best 50; players can only change their own line.
+    match /ladder/{id} {
+      allow list: if request.query.limit <= 50;
+      allow get: if true;
+      allow delete: if request.auth != null && request.auth.uid == id;
+      allow create, update: if request.auth != null && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['nick', 'elo', 'w', 'l'])
+        && request.resource.data.nick is string && request.resource.data.nick.size() <= 18
+        && request.resource.data.elo is int && request.resource.data.elo >= 100 && request.resource.data.elo <= 4000
+        && request.resource.data.w is int && request.resource.data.w >= 0
+        && request.resource.data.l is int && request.resource.data.l >= 0;
+    }
+  }
+}
