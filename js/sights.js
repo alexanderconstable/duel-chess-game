@@ -1,18 +1,18 @@
 /* Gun sights. Everyone starts with iron sights; the rest are bought with gold in each piece's upgrade tree and swapped there freely.
    A sight changes how far you can zoom and what you aim with, never the damage.
-   zoom: magnification. d: distance from the eye to the glass. r: radius of the glass. h: height above the gun. dim: how dark it gets round a magnified view.
+   zoom: magnification. d: distance from the eye to the glass. r: radius of the glass. h: height above the gun. dim: a true scope, which hides the gun and blurs everything round the glass.
    mark: the aiming mark, in shares of the glass radius: d dot [x,y,r], o ring [x,y,r,width], a arc [r,from,to,width] in turns, l line [x1,y1,x2,y2,width], p solid shape [points]. */
 const SIGHTS = {
   iron: { n: 'Iron sights', p: 0, zoom: 1.2, d: .34, r: .05, h: .045, dim: 0, c: '#ffffff', mark: [], t: 'A notch and a post. Line them up.' },
   dot: { n: 'Pawn red dot', p: 6, zoom: 1.5, d: .2, r: .05, h: .078, dim: 0, c: '#ff3b3b', mark: [['d', 0, 0, .075]], t: 'A small round window with a single red dot. Quick and clear.' },
   reflex: { n: 'Rune reflex', p: 8, zoom: 1.75, d: .2, r: .052, h: .074, dim: 0, c: '#5dff8f', mark: [['p', [[0, 0], [.13, -.22], [-.13, -.22]]]], t: 'An open arched window. The tip of the rune is where you hit.' },
   holo: { n: 'Castle holo', p: 10, zoom: 2, d: .21, r: .052, h: .08, dim: 0, c: '#ff4a2e', mark: [['o', 0, 0, .46, .035], ['d', 0, 0, .045], ['l', 0, .46, 0, .62, .04], ['l', 0, -.46, 0, -.62, .04], ['l', .46, 0, .62, 0, .04], ['l', -.46, 0, -.62, 0, .04]], t: 'A wide battlemented hood with a ring and a dot.' },
-  prism: { n: 'Knight 3x', p: 14, zoom: 3, d: .155, r: .062, h: .09, dim: .42, c: '#ff3b3b', mark: [['a', .34, -.08, .58, .045], ['d', 0, 0, .04], ['l', 0, -.34, 0, -1, .03]], t: 'A short scope with a horseshoe to frame an enemy on the move.' },
+  prism: { n: 'Knight 3x', p: 14, zoom: 3, d: .155, r: .062, h: .09, dim: 1, c: '#ff3b3b', mark: [['a', .34, -.08, .58, .045], ['d', 0, 0, .04], ['l', 0, -.34, 0, -1, .03]], t: 'A short scope with a horseshoe to frame an enemy on the move.' },
 
-  tele: { n: 'Queen 4x', p: 18, zoom: 4, d: .135, r: .066, h: .095, dim: .72, c: '#15151a', mark: [['l', -1, 0, -.12, 0, .016], ['l', .12, 0, 1, 0, .016], ['l', 0, -1, 0, -.12, .016], ['l', 0, .12, 0, 1, .016], ['o', 0, 0, .3, .014], ['l', -1, 0, -.62, 0, .045], ['l', .62, 0, 1, 0, .045], ['l', 0, -1, 0, -.62, .045], ['d', 0, 0, .028, '#ff3b3b']], t: 'A fine cross in a ring, for steady shots down the hall.' },
-  royal: { n: 'King\u2019s eye 6x', p: 25, zoom: 6, d: .12, r: .07, h: .1, dim: .97, c: '#0d0d12', mark: [['l', -1, 0, 1, 0, .009], ['l', 0, -1, 0, 1, .009], ...[-.48, -.36, -.24, -.12, .12, .24, .36, .48].flatMap(q => [['d', q, 0, .014], ['d', 0, q, .014]]), ['l', -1, 0, -.6, 0, .04], ['l', .6, 0, 1, 0, .04], ['l', 0, -1, 0, -.6, .04], ['d', 0, 0, .022, '#ff3b3b']], t: 'A long golden scope with a ruler along the cross.' },
+  tele: { n: 'Queen 4x', p: 18, zoom: 4, d: .135, r: .066, h: .095, dim: 1, c: '#15151a', mark: [['l', -1, 0, -.12, 0, .016], ['l', .12, 0, 1, 0, .016], ['l', 0, -1, 0, -.12, .016], ['l', 0, .12, 0, 1, .016], ['o', 0, 0, .3, .014], ['l', -1, 0, -.62, 0, .045], ['l', .62, 0, 1, 0, .045], ['l', 0, -1, 0, -.62, .045], ['d', 0, 0, .028, '#ff3b3b']], t: 'A fine cross in a ring, for steady shots down the hall.' },
+  royal: { n: 'King\u2019s eye 6x', p: 25, zoom: 6, d: .12, r: .07, h: .1, dim: 1, c: '#0d0d12', mark: [['l', -1, 0, 1, 0, .009], ['l', 0, -1, 0, 1, .009], ...[-.48, -.36, -.24, -.12, .12, .24, .36, .48].flatMap(q => [['d', q, 0, .014], ['d', 0, q, .014]]), ['l', -1, 0, -.6, 0, .04], ['l', .6, 0, 1, 0, .04], ['l', 0, -1, 0, -.6, .04], ['d', 0, 0, .022, '#ff3b3b']], t: 'A long golden scope with a ruler along the cross.' },
   /* the sniper scope: the longest of them all */
-  acog: { n: 'Bishop sniper 8x', p: 32, zoom: 8, d: .115, r: .074, h: .106, dim: .98, c: '#0b0b10', mark: [['l', -1, 0, -.07, 0, .008], ['l', .07, 0, 1, 0, .008], ['l', 0, .07, 0, 1, .008], ['l', 0, -1, 0, -.07, .008], ['l', -1, 0, -.68, 0, .05], ['l', .68, 0, 1, 0, .05], ['l', 0, -1, 0, -.68, .05], ...[.14, .28, .42, .56].flatMap((q, i) => [['l', -q, -.035, -q, .035, .009], ['l', q, -.035, q, .035, .009], ['l', -.03 - i * .018, -q, .03 + i * .018, -q, .009], ['l', -.03, q, .03, q, .009]]), ['l', 0, 0, .05, -.06, .016, '#ff3b1f'], ['l', 0, 0, -.05, -.06, .016, '#ff3b1f']], t: 'A true sniper scope, the strongest there is. Best from far away.' }
+  acog: { n: 'Bishop sniper 8x', p: 32, zoom: 8, d: .115, r: .074, h: .106, dim: 1, c: '#0b0b10', mark: [['l', -1, 0, -.07, 0, .008], ['l', .07, 0, 1, 0, .008], ['l', 0, .07, 0, 1, .008], ['l', 0, -1, 0, -.07, .008], ['l', -1, 0, -.68, 0, .05], ['l', .68, 0, 1, 0, .05], ['l', 0, -1, 0, -.68, .05], ...[.14, .28, .42, .56].flatMap((q, i) => [['l', -q, -.035, -q, .035, .009], ['l', q, -.035, q, .035, .009], ['l', -.03 - i * .018, -q, .03 + i * .018, -q, .009], ['l', -.03, q, .03, q, .009]]), ['l', 0, 0, .05, -.06, .016, '#ff3b1f'], ['l', 0, 0, -.05, -.06, .016, '#ff3b1f']], t: 'A true sniper scope, the strongest there is. Best from far away.' }
 };
 const SEAT = { 1: [.12, -.058, .36], 2: [.14, -.07, .6], 3: [.16, -.045, 1.02], 4: [.12, -.065, .74], 5: [.1, -.112, .82], 6: [.16, -.086, 1.1] }; // where a sight sits on each gun: along it, its top, and the muzzle
 const SIGHTON = [{}, {}]; // what each side has fitted, by type of piece
@@ -47,10 +47,30 @@ const AIMQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().ma
 const seatOf = (id, type) => [0, SEAT[type][0], SEAT[type][1] - SIGHTS[id].h];
 /* On a figure's gun: one group, drawn cheaply. */
 function mountSight(id, type, M) { const p = sightParts(id, M, type), g = new THREE.Group(); g.add(...p.near, ...p.far); fuse(g, 'sight' + id + (id === 'iron' ? type : '')); g.children.forEach(m => m.castShadow = false); g.quaternion.copy(AIMQ); g.position.set(...seatOf(id, type)); return g; }
-/* In the player's own hands: the parts apart, plus the aiming mark and the dark round a magnified view. */
+/* What lies around a magnified view: the picture that was just drawn, shrunk to a fifth, blurred a few times and laid over the screen with a hole where the glass is. At that size it costs next to nothing. */
+const Haze = {
+  k: 5, mat: null, at: new THREE.Vector2(),
+  ready() {
+    if (this.mat) return; const V = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', T = () => new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false }), pass = (f, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: V, fragmentShader: 'varying vec2 v; uniform sampler2D t; uniform vec2 d;\n' + f, depthTest: false, depthWrite: false });
+    this.a = T(); this.b = T(); this.cam = new THREE.Camera(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); this.quad.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(this.quad);
+    this.small = pass('void main(){ vec3 c = vec3(0.); for (float x = -1.5; x < 2.; x++) for (float y = -1.5; y < 2.; y++) c += texture2D(t, v + vec2(x, y) * d).rgb; gl_FragColor = vec4(c / 16., 1.); }', { t: { value: null }, d: { value: new THREE.Vector2() } });
+    this.blur = pass('void main(){ vec3 c = texture2D(t, v).rgb * .227; c += (texture2D(t, v + d * 1.385).rgb + texture2D(t, v - d * 1.385).rgb) * .316; c += (texture2D(t, v + d * 3.231).rgb + texture2D(t, v - d * 3.231).rgb) * .0703; gl_FragColor = vec4(c, 1.); }', { t: { value: null }, d: { value: new THREE.Vector2() } });
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: this.a.texture }, r: { value: new THREE.Vector4() }, k: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform sampler2D t; uniform vec4 r; uniform float k; void main(){ vec2 u = (gl_FragCoord.xy - r.xy) / r.zw, c = (u - .5) * vec2(r.z / r.w, 1.); gl_FragColor = vec4(texture2D(t, u).rgb * (.94 - .3 * smoothstep(.35, 1.05, length(c))), k); }' });
+  },
+  /* x, w, h: the part of the canvas in use, in real pixels. k: how far the scope has come up. */
+  take(R, x, w, h, k) {
+    this.ready(); const U = this.mat.uniforms; U.k.value = k; if (k <= 0) return; const W = Math.max(2, Math.ceil(w / this.k)), H = Math.max(2, Math.ceil(h / this.k));
+    if (!this.shot || this.shot.image.width !== w || this.shot.image.height !== h) { this.shot?.dispose(); this.shot = new THREE.FramebufferTexture(w, h, THREE.RGBAFormat); this.shot.minFilter = this.shot.magFilter = THREE.LinearFilter; this.a.setSize(W, H); this.b.setSize(W, H); }
+    U.r.value.set(x, 0, w, h); R.copyFramebufferToTexture(this.at.set(x, 0), this.shot);
+    const go = (m, from, to, dx, dy) => { m.uniforms.t.value = from; m.uniforms.d.value.set(dx, dy); this.quad.material = m; R.setRenderTarget(to); R.render(this.sc, this.cam); };
+    go(this.small, this.shot, this.a, this.k / 4 / w, this.k / 4 / h); for (const q of [1, 2, 3.2]) { go(this.blur, this.a.texture, this.b, q / W, 0); go(this.blur, this.b.texture, this.a, 0, q / H); } R.setRenderTarget(null);
+  }
+};
+/* In the player's own hands: the parts apart, plus the aiming mark and the blur round a magnified view. */
 function holdSight(id, type, M) {
   const p = sightParts(id, M, type), S = SIGHTS[id], near = new THREE.Group(), far = new THREE.Group(), g = new THREE.Group(); near.add(...p.near); if (p.far.length) far.add(...p.far); g.add(near, far); g.quaternion.copy(AIMQ); g.position.set(...seatOf(id, type)); let dim = null;
-  if (S.dim) { dim = new THREE.Mesh(new THREE.RingGeometry(S.r + (id === 'royal' || id === 'acog' ? .0155 : .0115), 9, id === 'prism' ? 8 : 48), new THREE.MeshBasicMaterial({ color: '#07060a', transparent: true, opacity: 0, depthWrite: false })); dim.position.z = -.002; near.add(dim); }
+  if (S.dim) { dim = new THREE.Mesh(new THREE.RingGeometry(S.r + (id === 'royal' || id === 'acog' ? .0155 : .0115), 9, id === 'prism' ? 8 : 48), (Haze.ready(), Haze.mat)); dim.position.z = -.002; near.add(dim); }
   const mark = new THREE.Group(), w = S.r * .62 / S.d; mark.position.z = -1; mark.scale.setScalar(w); const mat = {}, paint = c => mat[c] || (mat[c] = new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
   for (const [k, ...a] of S.mark) { let m; if (k === 'd') { m = new THREE.Mesh(new THREE.CircleGeometry(a[2], 24), paint(a[3] || S.c)); m.position.set(a[0], a[1], 0); } else if (k === 'o') m = new THREE.Mesh(new THREE.RingGeometry(a[2] - a[3] / 2, a[2] + a[3] / 2, 48), paint(S.c)); else if (k === 'a') m = new THREE.Mesh(new THREE.RingGeometry(a[0] - a[3] / 2, a[0] + a[3] / 2, 48, 1, a[1] * Math.PI * 2, (a[2] - a[1]) * Math.PI * 2), paint(S.c)); else if (k === 'l') { const [x, y, X, Y, t, q] = a; m = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(X - x, Y - y), t), paint(q || S.c)); m.position.set((x + X) / 2, (y + Y) / 2, 0); m.rotation.z = Math.atan2(Y - y, X - x); } else m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(a[0].map(q => new THREE.Vector2(...q)))), paint(S.c)); m.renderOrder = 20 + mark.children.length; mark.add(m); }
   mark.visible = false; return { id, S, g, near, far, dim, mark, mats: Object.values(mat) };

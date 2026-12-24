@@ -44,7 +44,7 @@ On your own computer (localhost) online play only links tabs of the same browser
 - Boss kings with moves of their own on every tenth level
 - A daily challenge with streaks, and boss kings to fight one on one
 - Endless runs: fight after fight, with a gift after each win
-- Skins, hats, bullets and knockouts to buy with gems
+- Skins, hats, bullets, bullet trails and knockouts to buy with gems
 
 ## Where things are
 
@@ -63,4 +63,5 @@ On your own computer (localhost) online play only links tabs of the same browser
 | `js/campaign.js`, `js/ascend.js` | Levels, goals and the map, and ascension |
 | `js/world.js`, `js/models.js`, `js/themes.js` | Valley, hall, pieces and their looks |
 | `js/cosmetics.js`, `js/sights.js`, `js/shots.js` | Shop, player's account, scopes, and the shop's pictures |
+| `js/ammo.js` | Bullets and their trails |
 | `js/online.js`, `js/keys.js`, `js/fx.js`, `js/music.js` | Online play, controls, effects, music |

@@ -188,3 +188,4 @@ legend,.field{font:400 15px var(--fat);color:#ffe08a;letter-spacing:.02em}#level
 
 @media(max-width:700px){#shop{max-height:70%}}
 #fpsnow{color:#fff}.field small{display:block;font:500 13px/1.35 Figtree,system-ui,sans-serif;letter-spacing:0;color:var(--dim)}
+#fpsbox{position:fixed;left:8px;bottom:8px;z-index:60;pointer-events:none;padding:3px 9px 4px;border-radius:9px;background:rgba(11,14,26,.72);color:#e8eefb;font:600 13px/1.2 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums}#fpsbox b{font:400 16px/1 var(--fat);color:#7dffa0}#fpsbox[data-is=fair] b{color:#ffd24a}#fpsbox[data-is=poor] b{color:#ff8a7a}#fpsbox small{color:#aebbd6;font-size:12px;margin-left:3px}

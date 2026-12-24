@@ -13,13 +13,10 @@ function makeShots(scene, renderer, arena, at) {
     /* both sides of the board in the skin, at the level picked */
     set({ t, lv }) { const F = [0, 1].map(s => buildFigure(t, s, lv)), h = F[0].H * 1.08; F.forEach((f, s) => { f.root.position.set((s ? 1 : -1) * .4, 0, 0); f.root.rotation.y = s ? -.2 : .3; stage.add(f.root); }); stage.updateMatrixWorld(true); box3.makeEmpty(); F.forEach(f => box3.expandByObject(f.head)); const top = Math.max(h, box3.max.y - at.y) * 1.03; aim(0, top / 2 - .01, 1.72, top * 1.06, 0, .12); },
     gun({ t, team }) { const { g } = gunOf(t, team), p = new THREE.Group(); p.add(g); p.rotation.set(.12, -.42, .1); stage.add(p); stage.updateMatrixWorld(true); box3.setFromObject(p); box3.getCenter(v).sub(at); const x = v.x, y = v.y, z = v.z; box3.getSize(v); p.position.set(-x, -y, -z); aim(0, 0, v.x * 1.1 + v.z * .5, v.y * 1.16, 0, .16); },
-    /* a gun going off, with the shots drawn as they are in a fight */
-    bullet({ t, team, i }) {
-      const { g, tip } = gunOf(t, team), n = i === 'rainbow' ? 3 : 2, k = .085, p = new THREE.Group(); g.position.x = -tip; p.add(g);
-      for (let j = 0; j < n; j++) { const c = bulletColor(team, .05 + j * 1.28 / 3), a = new THREE.Mesh(arena.shotG, new THREE.MeshBasicMaterial({ color: c, fog: false })), b = new THREE.Mesh(arena.shotG, arena.coreM), l = k * 3.4; a.scale.set(l, k, k); b.scale.set(l * .62, k * .5, k * .5); const o = new THREE.Group(); o.add(a, b); b.position.z = k * .7; o.position.x = .36 + j * (n > 2 ? .4 : .62); if (n > 2) o.scale.x = .72; p.add(o); }
-      for (let j = 0; j < 16; j++) { const a = j * 2.4, r = .035 + (j % 5) * .022, m = new THREE.Mesh(arena.flashG, new THREE.MeshBasicMaterial({ color: j % 3 ? bulletColor(team, j / 16) : '#fff6d8', fog: false })); m.scale.setScalar(.09 + (j % 4) * .05); m.position.set(.03 + (j % 7) * .03, Math.sin(a) * r, Math.cos(a) * r); p.add(m); }
-      p.rotation.z = .16; stage.add(p); aim(.5, .09, 1.62, .9, 0, .05);
-    },
+    /* one round, close up, with the start of its trail */
+    bullet({ t, team }) { const g = Ammo.still(team, t, .2, 1.5), o = g.userData.round; o.geometry.computeBoundingBox(); o.geometry.boundingBox.getSize(v); const r = 1.08 / Math.max(v.z, v.x * 1.1, v.y * 1.4) / o.scale.x; g.scale.setScalar(r); o.geometry.boundingBox.getCenter(v); g.position.y = -v.y * o.scale.x * r; g.rotation.set(.1, -.5, .2, 'ZYX'); stage.add(g); aim(-.06, -.02, 1.36, .86, 0, .3); },
+    /* the whole trail, and what it leaves in the air */
+    trail({ t, team }) { const g = Ammo.still(team, t, .085, 1.5, 16); g.position.x = .5; g.rotation.set(0, -.3, .12, 'ZYX'); stage.add(g); aim(-.1, -.06, 1.62, .9, 0, .12); },
     hat({ t, team }) { const f = buildFigure(t, team, 1), [y, , s] = HATSEAT[t]; f.root.rotation.y = .32; stage.add(f.root); const h = .78 * Math.max(.95, s); aim(0, y + .02 * s, h * W / H, h, 0, .12); },
     /* the effect itself, run with the sound off as far as its best moment, on a pawn of the other side */
     ko({ team, i }) {

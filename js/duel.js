@@ -3,13 +3,25 @@
 const LOADOUT = {
   1: { name: 'Pawn', note: 'The weakest gun on the board, but the smallest target. Stay behind cover and pick your moment.', hp: 99, spd: 8, rad: .6, scale: 1.65, tall: 1.68, gun: { name: 'Pocket pistol', dmg: 12.7, rate: 2.6, n: 1, spread: .014, speed: 62, size: .1 } },
   2: { name: 'Knight', note: 'The fastest runner. Sprays light bullets while circling.', hp: 124, spd: 10, rad: .7, scale: 1.8, tall: 2.16, gun: { name: 'Submachine gun', dmg: 6.2, rate: 8, n: 1, spread: .03, speed: 64, size: .1 } },
-  3: { name: 'Bishop', note: 'A sniper. Every shot hurts, even across the hall, so give it a good scope.', hp: 98, spd: 8, rad: .6, scale: 1.6, tall: 2.18, gun: { name: 'Marksman rifle', dmg: 31, rate: 1.1, n: 1, spread: .02, speed: 140, size: .12 } },
-  4: { name: 'Rook', note: 'A walking tower. Deadly up close, where every pellet lands.', hp: 172, spd: 7.6, rad: .95, scale: 2.2, tall: 2.33, gun: { name: 'Drum shotgun', dmg: 5.25, rate: 1.9, n: 8, spread: .075, speed: 58, size: .1 } },
+  3: { name: 'Bishop', note: 'A sniper. Every shot hurts, even across the hall, so give it a good scope.', hp: 98, spd: 8, rad: .6, scale: 1.6, tall: 2.18, gun: { name: 'Marksman rifle', dmg: 55, rate: .7, n: 1, spread: .02, speed: 140, size: .12 } },
+  4: { name: 'Rook', note: 'A walking tower. Deadly up close, where every pellet lands.', hp: 172, spd: 7.6, rad: .95, scale: 2.2, tall: 2.33, gun: { name: 'Drum shotgun', dmg: 7, rate: 1.9, n: 8, spread: .055, speed: 58, size: .1 } },
   5: { name: 'Queen', note: 'Second only to the King. A constant stream of plasma.', hp: 188, spd: 9.2, rad: .65, scale: 1.55, tall: 2.4, gun: { name: 'Plasma minigun', dmg: 6.4, rate: 11, n: 1, spread: .024, speed: 68, size: .16 } },
-  6: { name: 'King', note: 'The strongest fighter on the board, and stronger still for every piece standing with it. But lose this one and you lose the game.', hp: 242, spd: 8.8, rad: .7, scale: 1.7, tall: 3.09, gun: { name: 'Royal autocannon', dmg: 8, rate: 3.6, n: 2, spread: .017, speed: 80, size: .18 } }
+  6: { name: 'King', note: 'The strongest fighter on the board, and stronger still for every piece standing with it. But lose this one and you lose the game.', hp: 265, spd: 8.8, rad: .7, scale: 1.7, tall: 3.09, gun: { name: 'Royal autocannon', dmg: 8.6, rate: 3.6, n: 2, spread: .017, speed: 80, size: .18 } }
 };
 const PACE = .78; for (const t in LOADOUT) LOADOUT[t].spd *= PACE; // how fast everyone runs, helpers included: one number for all, so the quick stay quicker than the slow
-const dps = g => g.dmg * g.n * g.rate, EYE = .8, HEAD = .72, HEADSHOT = 1.5; // eye height and where the head starts, as shares of a fighter's height
+const dps = g => g.dmg * g.n * g.rate, EYE = .8, HEADSHOT = 1.5; // eye height, as a share of a fighter's height
+/* What a bullet can hit: each piece cut into slices, measured from its model, so a shot past a thin waist misses and one at a wide base lands. Sizes are the model's own; a fighter's scale makes them life size.
+   [from, to, radius] is a round slice. [from, to, half the width, back, front] is a flat one, for the horse's head and the king's cross, and turns with the fighter. Hands, guns and anything worn count for nothing, so looks never change a fight. */
+const FOOT = [[0, .1, .385], [.1, .2, .33]];
+const SHAPE = [null,
+  { head: .69, b: [...FOOT, [.2, .26, .26], [.26, .36, .185], [.36, .56, .13], [.56, .69, .21], [.69, .79, .185], [.79, .875, .275], [.875, .97, .19], [.97, 1.045, .1]] },
+  { head: .64, b: [...FOOT, [.2, .32, .3], [.32, .48, .115, -.335, .21], [.48, .64, .12, -.335, .38], [.64, .76, .12, -.335, .38], [.76, .9, .125, -.27, .29], [.9, 1.02, .11, -.21, .17], [1.02, 1.2, .11, -.13, .04]] },
+  { head: .92, b: [...FOOT, [.2, .26, .26], [.26, .36, .185], [.36, .56, .13], [.56, .8, .112], [.8, .92, .21], [.92, 1.18, .172], [1.18, 1.3, .12], [1.3, 1.38, .045]] },
+  { head: .72, b: [...FOOT, [.2, .28, .285], [.28, .66, .235], [.66, .72, .28], [.72, 1.06, .32]] },
+  { head: 1.09, b: [...FOOT, [.2, .28, .27], [.28, .4, .2], [.4, .52, .148], [.52, .96, .12], [.96, 1.09, .215], [1.09, 1.22, .145], [1.22, 1.32, .18], [1.32, 1.47, .23], [1.47, 1.52, .05]] },
+  { head: 1.16, b: [...FOOT, [.2, .28, .27], [.28, .4, .215], [.4, .6, .165], [.6, 1.04, .14], [1.04, 1.16, .245], [1.16, 1.32, .165], [1.32, 1.46, .21], [1.46, 1.54, .23], [1.54, 1.6, .08], [1.6, 1.8, .09, -.03, .03]] }];
+/* How each piece moves when it runs: how fast it steps and how high it hops, in its own size. TILT: how far it leans into a run. Both the picture and the slices above follow these. */
+const GAIT = [0, 12, 9, 7, 6.5, 8, 7.5], HOP = [0, .17, .3, .07, .11, .1, .12], TILT = .22;
 /* Troop levels: each level adds health and damage, every tenth an ability from skills.js. */
 /* A troop has four levels of its own: w weapon, h health, a armor, s ability. A plain number means all four are the same. Its overall level is their average. */
 const TRACKS = { w: 'Weapon', h: 'Health', a: 'Armor', s: 'Ability' }, levelOf = x => typeof x === 'number' ? x : x ? x.foe || Math.floor((x.w + x.h + x.a + x.s) / 4) : 1, tracksOf = x => typeof x === 'object' && x ? x : { w: x || 1, h: x || 1, a: x || 1, s: x || 1 };
@@ -25,12 +37,12 @@ const troop = (t, lv = 1, court = 0) => {
 };
 /* Chance that the row piece beats the column piece when both are equally skilled and the same level, measured over simulated duels. */
 const ODDS = [[],
-  [0, .50, .32, .20, .07, .01, .01],
-  [0, .68, .50, .18, .09, .01, .01],
-  [0, .80, .82, .50, .38, .20, .08],
-  [0, .93, .91, .62, .50, .22, .12],
-  [0, .99, .99, .80, .78, .50, .25],
-  [0, .99, .99, .92, .88, .75, .50]];
+  [0, .50, .22, .09, .05, .01, .01],
+  [0, .78, .50, .22, .15, .01, .01],
+  [0, .91, .78, .50, .48, .25, .10],
+  [0, .95, .85, .52, .50, .16, .05],
+  [0, .99, .99, .75, .84, .50, .18],
+  [0, .99, .99, .90, .95, .82, .50]];
 const LVEDGE = .075; // how far one troop level shifts the odds (log-odds). What a king's court is worth is in chess.js, which counts the pieces
 const levelOdds = (a, d, la = 1, ld = 1) => { la = levelOf(la); ld = levelOf(ld); const p = Math.max(.01, Math.min(.99, ODDS[a][d])); return la === ld ? ODDS[a][d] : 1 / (1 + (1 - p) / p * Math.exp(-LVEDGE * (la - ld))); };
 
@@ -107,15 +119,18 @@ const DIRS = [1, -1, NN, -NN], gapTo = (c, x, z) => Math.hypot(Math.max(0, Math.
 const ground = (list, x, z, y, reach = .5) => { let g = 0; for (const c of list) if (c.h > g && c.h <= y + STEP && Math.abs(x - c.x) < c.w + reach && Math.abs(z - c.z) < c.d + reach) g = c.h; return g; };
 /* For each hall: g cells nobody can stand in, H the floor's height, E which of the four neighbours can be walked to (dropping off an edge counts, climbing it does not), L ladders as links between cells, P cells on high ground. */
 const NAVS = [];
-/* map: a hall by number, or what is left of one during a fight: { map, list }. */
+/* map: a hall by number, or what is left of one during a fight: { map, list, from, hole }. Then only the ground round the hole is worked out again, on top of
+   the map it was cut from: doing the whole hall over took long enough to drop frames every time something broke. */
 function navOf(map) {
-  if (map.list ? map.nav : NAVS[map]) return map.list ? map.nav : NAVS[map]; const cut = map.list ? map : null, m = cut ? cut.list : MAPS[map]; if (cut) map = cut.map; const g = new Uint8Array(NN * NN), H = new Float32Array(NN * NN), E = new Uint8Array(NN * NN), P = [], near = [];
-  for (let r = 0; r < NN; r++) for (let q = 0; q < NN; q++) { const c = r * NN + q, x = mid(q), z = mid(r), l = near[c] = m.filter(b => gapTo(b, x, z) < 2.6); let y = 0; for (const b of l) if (b.walk && b.h > y && gapTo(b, x, z) === 0) y = b.h; H[c] = y;
-    if (Math.abs(x) > ROOM - 1 || Math.abs(z) > ROOM - 1 || l.some(b => b.h > y + STEP && gapTo(b, x, z) < (b.walk ? .7 : b.kind === 'rail' ? .55 : 1))) g[c] = 1; else if (y > 1.8) P.push(c); }
-  for (let r = 0; r < NN; r++) for (let q = 0; q < NN; q++) { const c = r * NN + q; if (g[c]) continue; for (let k = 0; k < 4; k++) { const dq = [1, -1, 0, 0][k], dr = [0, 0, 1, -1][k], t = c + DIRS[k]; if (q + dq < 0 || q + dq >= NN || r + dr < 0 || r + dr >= NN || g[t]) continue; const l = near[c].concat(near[t]); let y = H[c], ok = true;
+  if (map.list ? map.nav : NAVS[map]) return map.list ? map.nav : NAVS[map]; const cut = map.list ? map : null, m = cut ? cut.list : MAPS[map], old = cut?.from !== undefined ? navOf(cut.from) : null, o = cut?.hole; if (cut) map = cut.map; const copy = (k, T) => old ? old[k].slice() : new T(NN * NN), g = copy('g', Uint8Array), H = copy('H', Float32Array), E = copy('E', Uint8Array), P = [], near = old ? old.near.slice() : [];
+  const q0 = old ? cellOf(o.x - o.w - 2.7) : 0, q1 = old ? cellOf(o.x + o.w + 2.7) : NN - 1, r0 = old ? cellOf(o.z - o.d - 2.7) : 0, r1 = old ? cellOf(o.z + o.d + 2.7) : NN - 1;
+  for (let r = r0; r <= r1; r++) for (let q = q0; q <= q1; q++) { const c = r * NN + q, x = mid(q), z = mid(r), l = near[c] = m.filter(b => gapTo(b, x, z) < 2.6); let y = 0; for (const b of l) if (b.walk && b.h > y && gapTo(b, x, z) === 0) y = b.h; H[c] = y;
+    if (Math.abs(x) > ROOM - 1 || Math.abs(z) > ROOM - 1 || l.some(b => b.h > y + STEP && gapTo(b, x, z) < (b.walk ? .7 : b.kind === 'rail' ? .55 : 1))) g[c] = 1; else g[c] = 0; }
+  for (let c = 0; c < NN * NN; c++) if (!g[c] && H[c] > 1.8) P.push(c);
+  for (let r = Math.max(0, r0 - 1); r <= Math.min(NN - 1, r1 + 1); r++) for (let q = Math.max(0, q0 - 1); q <= Math.min(NN - 1, q1 + 1); q++) { const c = r * NN + q; E[c] = 0; if (g[c]) continue; for (let k = 0; k < 4; k++) { const dq = [1, -1, 0, 0][k], dr = [0, 0, 1, -1][k], t = c + DIRS[k]; if (q + dq < 0 || q + dq >= NN || r + dr < 0 || r + dr >= NN || g[t]) continue; const l = near[c].concat(near[t]); let y = H[c], ok = true;
     for (let i = 1; i <= 10 && ok; i++) { const x = mid(q) + dq * CELL * i / 10, z = mid(r) + dr * CELL * i / 10; y = Math.max(ground(l, x, z, y, .4), y - .6); for (const b of l) if (b.walk && b.h > y + STEP && gapTo(b, x, z) < .7) { ok = false; break; } } if (ok && H[t] <= y + STEP + .1) E[c] |= 1 << k; } }
   const L = LADDERS[map].map(l => { const pick = (x, z, y) => { let b = -1, bd = 3; for (let c = 0; c < NN * NN; c++) if (!g[c] && Math.abs(H[c] - y) < .7) { const d = Math.hypot(mid(c % NN) - x, mid(Math.floor(c / NN)) - z); if (d < bd) { bd = d; b = c; } } return b; }; return { l, from: pick(l.x + l.nx * 1.4, l.z + l.nz * 1.4, l.b), to: pick(l.x - l.nx * 1.4, l.z - l.nz * 1.4, l.h) }; }).filter(k => k.from >= 0 && k.to >= 0);
-  const N = { g, H, E, L, P }; return cut ? cut.nav = N : NAVS[map] = N;
+  const N = { g, H, E, L, P, near }; if (cut) cut.from = undefined; return cut ? cut.nav = N : NAVS[map] = N;
 }
 const QUEUE = new Int32Array(NN * NN * 4);
 function field(map, x, z, D, y = 0) { // steps from every cell to a point
@@ -135,7 +150,7 @@ class Duel {
   /* o: {lv: [attacker level, defender level], court: [pieces standing with each, for kings], map} */
   constructor(attacker, defender, o = {}) {
     this.mod = o.mod || ''; this.map = this.mod === 'open' ? PLAYMAPS : (o.map || 0) % MAPS.length; this.cover = MAPS[this.map].map((c, n) => ({ ...c, n, hp: TOUGH[c.kind] || 0, max: TOUGH[c.kind] || 0 })); this.gone = []; this.nk = this.map; // this fight's own copy: powers add walls to it and shots break it
-    const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, veil: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false, lean: 0, lx: 0, lz: 0 }; };
+    const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, veil: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false, lean: 0, lx: 0, lz: 0, ph: 0 }; };
     this.f = [mk(attacker, 0), mk(defender, 1)]; this.t = 0; this.shots = []; this.ev = []; this.over = false; this.winner = -1; this.id = 0; this.bombs = []; this.strikes = []; this.guards = []; this.armHall(o.haz !== false); this.setBoss(o.boss); if (o.hp) this.f.forEach((f, i) => f.hp = Math.max(1, f.max * (o.hp[i] ?? 1)));
   }
   step(dt, inputs) {
@@ -151,7 +166,7 @@ class Duel {
   /* Damage to a piece of cover. When it breaks it is gone for the rest of the fight, and what stood on it falls. */
   dent(c, dmg, by) { if (!c || !c.hp || this.over && !c.hp) return; const was = c.hp / c.max; c.hp -= dmg; if (c.hp > 0) { if (was > .5 && c.hp / c.max <= .5) this.ev.push({ k: 'crack', of: c.kind, x: c.x, y: (c.b || 0) + (c.h - (c.b || 0)) * .6, z: c.z }); return; } this.smash(c, by); }
   smash(c, by) {
-    const i = this.cover.indexOf(c); if (i < 0) return; this.cover.splice(i, 1); c.hp = 0; if (c.n !== undefined) { this.gone.push(c.n); this.nk = { map: this.map, list: this.cover.filter(q => q.n !== undefined) }; }
+    const i = this.cover.indexOf(c); if (i < 0) return; this.cover.splice(i, 1); c.hp = 0; if (c.n !== undefined) { this.gone.push(c.n); this.nk = { map: this.map, list: this.cover.filter(q => q.n !== undefined), from: this.nk, hole: c }; }
     this.ev.push({ k: 'smash', i: by, of: c.kind, n: c.n, id: c.id, x: c.x, y: c.b || 0, z: c.z, w: c.w, d: c.d, h: c.h - (c.b || 0) }); if (c.kind !== 'barrel') return;
     const X = c.x, Y = (c.b || 0) + .7, Z = c.z; this.ev.push({ k: 'boom', i: by ?? 0, x: X, y: Y, z: Z, r: BANG.r, fire: true }); for (const f of this.f) this.bang(f, X, Y, Z, by); this.ignite(X, Z, c.b || 0); for (const G of this.guards) if (Math.hypot(G.x - X, G.y + 1 - Y, G.z - Z) < BANG.r) { G.hp -= BANG.dmg; if (G.hp <= 0) G.t = 0; }
     for (const q of [...this.cover]) if (q.hp && gapTo(q, X, Z) < BANG.r * .6 && this.cover.includes(q)) this.dent(q, BANG.dmg * 1.6, by);
@@ -201,12 +216,24 @@ class Duel {
         this.ev.push({ k: 'shot', i: f.i });
       }
     }
-    const q = 1 - Math.exp(-grip * dt); f.vx += (tx - f.vx) * q; f.vz += (tz - f.vz) * q; this.body(f, dt, tx, tz);
+    const q = 1 - Math.exp(-grip * dt); f.vx += (tx - f.vx) * q; f.vz += (tz - f.vz) * q; if (f.mode === 'idle') f.ph += dt * GAIT[f.t] * Math.min(1, Math.hypot(f.vx, f.vz) / f.s.spd); this.body(f, dt, tx, tz);
     const dx = foe.x - f.x, dz = foe.z - f.z, d = Math.hypot(dx, dz) || .01, gap = f.s.rad + foe.s.rad - d;
     if (gap > 0 && live && Math.abs(f.y - foe.y) < 1.4) { f.x -= dx / d * gap; f.z -= dz / d * gap; }
   }
-  /* Does a bullet on this step pass through a body? Its share of the step, or 2. Leaves how high on the body it struck in this.at. */
-  pass(s, dx, dy, dz, b) { let rx = b.x - s.x, rz = b.z - s.z; const l2 = dx * dx + dz * dz || 1e-9; let q = Math.max(0, Math.min(1, (rx * dx + rz * dz) / l2)); if (b.lean) { const k = leanAt(Math.max(0, (s.y + dy * q - b.y) / b.s.tall)); rx += b.lx * k; rz += b.lz * k; q = Math.max(0, Math.min(1, (rx * dx + rz * dz) / l2)); } const h = this.at = (s.y + dy * q - b.y) / b.s.tall; return h < 1.03 && h > 0 && Math.hypot(rx - dx * q, rz - dz * q) < b.s.rad * (h > HEAD ? .62 : h > .4 ? .82 : 1) + s.g.size * .5 + .1 ? q : 2; }
+  /* Does a bullet on this step pass through a body? Its share of the step, or 2. Leaves in this.head whether it struck the head. */
+  pass(s, dx, dy, dz, b) {
+    const S = SHAPE[b.kind || b.t], k = b.s.scale, pad = s.g.size * .6 + .02, X = s.x - b.x, Z = s.z - b.z, l2 = dx * dx + dz * dz, near = l2 > 1e-9 ? Math.max(0, Math.min(1, -(X * dx + Z * dz) / l2)) : 0, ex = X + dx * near, ez = Z + dz * near, far = .4 * k + pad + 1.1; if (ex * ex + ez * ez > far * far) return 2;
+    const m = Math.min(1, Math.hypot(b.vx, b.vz) / b.s.spd), Y = s.y - b.y - (b.ph === undefined ? 0 : Math.abs(Math.sin(b.ph)) * HOP[b.t] * m * k), tx = b.vx / b.s.spd * TILT, tz = b.vz / b.s.spd * TILT, c = Math.cos(b.a), n = Math.sin(b.a), top = S.b[S.b.length - 1]; let best = 2;
+    for (const B of S.b) {
+      const y0 = B[0] ? B[0] * k : -pad, y1 = B[1] * k + (B === top ? pad : 0), h = (y0 + y1) / 2, w = b.lean ? leanAt(h / b.s.tall) : 0, x = X - tx * h - (w ? b.lx * w : 0), z = Z - tz * h - (w ? b.lz * w : 0); let u = 0, v = 1;
+      const slab = (at, go, lo, hi) => { if (Math.abs(go) < 1e-9) { if (at < lo || at > hi) v = -1; return; } const p = (lo - at) / go, r = (hi - at) / go; u = Math.max(u, Math.min(p, r)); v = Math.min(v, Math.max(p, r)); };
+      slab(Y, dy, y0, y1); if (u > v) continue;
+      if (B.length > 3) { slab(x * c - z * n, dx * c - dz * n, -B[2] * k - pad, B[2] * k + pad); slab(x * n + z * c, dx * n + dz * c, B[3] * k - pad, B[4] * k + pad); }
+      else { const R = B[2] * k + pad, o = x * dx + z * dz, d = x * x + z * z - R * R; if (l2 < 1e-9) { if (d > 0) continue; } else { const e = o * o - l2 * d; if (e < 0) continue; const g = Math.sqrt(e); u = Math.max(u, (-o - g) / l2); v = Math.min(v, (-o + g) / l2); } }
+      if (u <= v && u < best) { best = u; this.head = B[0] >= S.head; }
+    }
+    return best;
+  }
   bullets(dt) {
     this.shots = this.shots.filter(s => {
       const foe = this.f[1 - s.o], L = s.g.speed * dt, dx = s.sx * L, dy = s.sy * L, dz = s.sz * L; s.t += dt; if (s.home && !this.over && s.t > .25 && foe.mode !== 'dead' && !foe.cloak) this.steer(s, foe, dt); let t = this.cast(s.x, s.y, s.z, dx, dy, dz, s.skip), k = t <= 1 ? 'wood' : '', c = this.struck;
@@ -214,7 +241,7 @@ class Duel {
       for (const G of this.guards) if (G.o !== s.o) { const q = this.pass(s, dx, dy, dz, G); if (q < t && (foe.inv || q <= this.pass(s, dx, dy, dz, foe))) { this.strike(G, s.g.dmg * (s.m || 1), s.o, { x: s.x + dx * q, y: s.y + dy * q, z: s.z + dz * q }); return false; } }
       if (this.lampHit(s, dx, dy, dz)) return false;
       if (!this.over && !foe.inv && foe.mode !== 'dead') { // closest pass to the enemy during this step
-        const q = this.pass(s, dx, dy, dz, foe), y = s.y + dy * q, head = this.at > HEAD;
+        const q = this.pass(s, dx, dy, dz, foe), y = s.y + dy * q, head = this.head;
         if (q < t) {
           const me = this.f[s.o], X = s.x + dx * q, Z = s.z + dz * q; if (foe.s.ab.evade && Math.random() < foe.s.ab.evade) { this.ev.push({ k: 'miss', i: foe.i, x: X, y, z: Z }); return false; }
           const dmg = s.g.dmg * (s.m || 1) * (head ? HEADSHOT + (me.s.ab.head || 0) : 1) * (this.mod === 'heads' ? head ? 1.8 : .55 : 1); foe.vx += s.sx * dmg * .05; foe.vz += s.sz * dmg * .05;
@@ -319,7 +346,7 @@ class Duel {
   }
   orb(f, a, p, g, home) { const c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: f.x, y: f.y + f.s.tall * .6, z: f.z, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home, orb: true }); }
   /* A summoned piece: the king's rook (4), or one of a boss's pawns (1). */
-  helper(f, kind, x, z, q) { return { id: ++this.id, o: f.i, kind, x, y: f.y, z, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: f.a, p: 0, t: q.time, cool: kind === 1 ? 1.2 : .6, hp: q.hp, max: q.hp, dmg: q.dmg, kick: 0, hurt: 0, s: kind === 1 ? { rad: .6, tall: 1.5, spd: 8.6 * PACE } : { rad: .85, tall: 2.12, spd: 8 * PACE }, F: new Int16Array(NN * NN), path: 0, side: Math.random() < .5 ? -1 : 1, see: false }; }
+  helper(f, kind, x, z, q) { return { id: ++this.id, o: f.i, kind, x, y: f.y, z, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: f.a, p: 0, t: q.time, cool: kind === 1 ? 1.2 : .6, hp: q.hp, max: q.hp, dmg: q.dmg, kick: 0, hurt: 0, s: kind === 1 ? { rad: .6, tall: 1.5, scale: 1.45, spd: 8.6 * PACE } : { rad: .85, tall: 2.12, scale: 2, spd: 8 * PACE }, F: new Int16Array(NN * NN), path: 0, side: Math.random() < .5 ? -1 : 1, see: false }; }
   /* The king's rook: finds its way to the enemy, circles close by and fires a shotgun. It can be shot down. */
   rook(g, dt) {
     g.t -= dt; g.cool -= dt; g.path -= dt; g.hurt = Math.max(0, g.hurt - dt); g.kick *= Math.exp(-10 * dt); const o = this.f[1 - g.o], y = g.y + g.s.tall * .72, dx = o.x - g.x, dz = o.z - g.z, d = Math.hypot(dx, dz) || .1, hunt = !this.over && !o.cloak && o.mode !== 'dead';

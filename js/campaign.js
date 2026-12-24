@@ -3,9 +3,9 @@
 const SEASONLEN = 100, WORLDS = [
   { n: 'Spring', season: 'spring', hall: 1, guard: 'Meadow Guard', look: {}, top: '#8fcf5a', side: '#a57a4c', leaf: ['#ff9fc4', '#ffc9dc'], path: '#ead9a8' },
   { n: 'Summer', season: 'summer', hall: 2, guard: 'Harbour Guard', look: { set: 'marble', gun: 'brass' }, top: '#f0d58e', side: '#b98a52', leaf: ['#3f9a3c', '#69b544'], path: '#fff3cf' },
-  { n: 'Autumn', season: 'autumn', hall: 3, guard: 'Ember Guard', look: { set: 'oak', gun: 'tiger', bullet: 'ember' }, top: '#c79a3f', side: '#7a4a30', leaf: ['#e0662a', '#f0a52e'], path: '#e8c48a' },
-  { n: 'Winter', season: 'winter', hall: 4, guard: 'Frost Guard', look: { set: 'frost', gun: 'frost', bullet: 'ice' }, top: '#eef5fb', side: '#8295a8', leaf: ['#c9dfee', '#ffffff'], path: '#a9cfe6' },
-  { n: 'Hell', season: 'hell', hall: 6, guard: 'Hell Guard', look: { set: 'hell', gun: 'lava', bullet: 'ember', ko: 'bats' }, top: '#3a2222', side: '#1d1012', leaf: ['#2a1a1a', '#54201a'], path: '#ff7a2e' }];
+  { n: 'Autumn', season: 'autumn', hall: 3, guard: 'Ember Guard', look: { set: 'oak', gun: 'tiger', trail: 'ember' }, top: '#c79a3f', side: '#7a4a30', leaf: ['#e0662a', '#f0a52e'], path: '#e8c48a' },
+  { n: 'Winter', season: 'winter', hall: 4, guard: 'Frost Guard', look: { set: 'frost', gun: 'frost', bullet: 'shard', trail: 'ice' }, top: '#eef5fb', side: '#8295a8', leaf: ['#c9dfee', '#ffffff'], path: '#a9cfe6' },
+  { n: 'Hell', season: 'hell', hall: 6, guard: 'Hell Guard', look: { set: 'hell', gun: 'lava', bullet: 'comet', trail: 'ember', ko: 'bats' }, top: '#3a2222', side: '#1d1012', leaf: ['#2a1a1a', '#54201a'], path: '#ff7a2e' }];
 const NAMES = [
   [['Blossom', 'Dewy', 'Budding', 'Lambing', 'Honey', 'Clover', 'Robin\'s', 'Rainy', 'Tulip', 'Mossy'], ['Meadow', 'Gate', 'Orchard', 'Bridge', 'Brook', 'Hollow', 'Mill', 'Lane', 'Garden', 'Hill']],
   [['Sunny', 'Golden', 'Coral', 'Salty', 'Lazy', 'Smuggler\'s', 'Palm', 'Sandy', 'Pirate', 'Breezy'], ['Cove', 'Jetty', 'Beach', 'Harbour', 'Lagoon', 'Reef', 'Lighthouse', 'Dunes', 'Market', 'Point']],

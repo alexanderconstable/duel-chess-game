@@ -245,7 +245,7 @@ function tickArms(fig, dt) {
 }
 /* Pose for a fighter, driven by the simulation state. Every piece walks, recoils, falls and celebrates in its own way.
    Leaning runs on springs, so a body swings past its target and settles instead of sliding there. */
-const GAIT = [0, 12, 9, 7, 6.5, 8, 7.5], HOP = [0, .17, .3, .07, .11, .1, .12], KICK = [0, .1, .05, .16, .22, .035, .09];
+const KICK = [0, .1, .05, .16, .22, .035, .09];
 function poseFighter(fig, f, t, dt) {
   const T = fig.type, sp = Math.hypot(f.vx, f.vz), out = tmpP, base = AIM[T], c = Math.cos(f.a), s = Math.sin(f.a), fw = (f.vx * s + f.vz * c) / f.s.spd, sd = (f.vx * c - f.vz * s) / f.s.spd; let k = 16, spin = 0, sq = 0, lx = 0, lz = 0, stiff = 150, jolt = 0;
   for (let i = 0; i < 16; i++) out[i] = base[i];
@@ -253,9 +253,9 @@ function poseFighter(fig, f, t, dt) {
   if (f.mode !== fig.was) { fig.was = f.mode; fig.fall = Math.random() < .5 ? -1 : 1; W.x -= Math.round(W.x / 6.2832) * 6.2832; }
   if (f.mode === 'idle') {
     out[3] -= f.p || 0;
-    const m = Math.min(1, sp / f.s.spd), e = fig.entry; W.ph += dt * GAIT[T] * m; const hop = Math.abs(Math.sin(W.ph)), low = (1 - hop) ** 3;
+    const m = Math.min(1, sp / f.s.spd), e = fig.entry; if (f.ph === undefined) W.ph += dt * GAIT[T] * m; else W.ph = f.ph; const hop = Math.abs(Math.sin(W.ph)), low = (1 - hop) ** 3;
     out[1] += bob * .012 + (hop - .5) * m * .05; out[15] += .02 * (1 - m) + bob * .008 * (1 - m) + hop * HOP[T] * m; sq = low * m * (T === 2 ? .13 : T === 4 ? .07 : .1) + bob * .008;
-    lx = fw * .2; lz = -sd * .24; if (T === 1 || T === 4 || T === 6) lz += Math.sin(W.ph) * .08 * m; if (T === 2) lx += Math.cos(W.ph * 2) * .13 * m; if (T === 3 || T === 5) lz += Math.sin(t * 2.2 + fig.seed) * .03;
+    lx = fw * TILT; lz = -sd * TILT; if (T === 1 || T === 4 || T === 6) lz += Math.sin(W.ph) * .08 * m; if (T === 2) lx += Math.cos(W.ph * 2) * .13 * m; if (T === 3 || T === 5) lz += Math.sin(t * 2.2 + fig.seed) * .03;
     const kick = f.kick * KICK[fig.arm]; if (fig.pair) jolt = kick; else { out[2] -= kick; out[3] -= kick * 1.9; } lx -= kick * .8; sq += f.kick * KICK[T] * .25; if (f.hurt > 0) { lz += Math.sin(t * 70) * .09; lx -= .14; } k = 26;
     if (e !== undefined && e < 1.7) { // drop in from above, land heavily, twirl the gun
       const fall = Math.min(1, Math.max(0, e / .42)); if (e < .42) { out[15] = 6 * (1 - fall * fall); sq = -.2; } else { const q = (e - .42) / .4; if (q < 1) sq = .3 * Math.cos(q * 7) * (1 - q); if (e > .85 && !fig.two) out[3] -= Math.min(1, (e - .85) / .6) * Math.PI * 2; else if (e > .85) { out[1] += Math.sin(Math.min(1, (e - .85) / .7) * Math.PI) * .25; out[3] -= Math.sin(Math.min(1, (e - .85) / .7) * Math.PI) * .9; } } k = 1000;
