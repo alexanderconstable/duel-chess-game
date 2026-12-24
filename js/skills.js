@@ -36,7 +36,7 @@ const SKILLS = {
     { n: 'Last rites', t: 'Do {finish%} more damage to enemies below 35% health.', p: { finish: .25 } },
     { n: 'Wrath of heaven', t: '{n} pillars of light strike wherever the enemy goes, for {dmg} damage each.', a: { k: 'sky', by: 'hit', cd: 28, n: 6, gap: .45, dmg: 20, r: 3.2, light: 1 } }],
   4: [
-    { n: 'Raise wall', t: 'Pull a stone wall out of the floor in front of you for {time} seconds.', a: { k: 'wall', by: 'near', cd: 12, time: 8 } },
+    { n: 'Raise wall', t: 'Pull a stone wall out of clear floor in front of you for {time} seconds.', a: { k: 'wall', by: 'near', cd: 12, time: 8 } },
     { n: 'Thick stone', t: 'Take {armor%} less damage.', p: { armor: .1 } },
     { n: 'Breach', t: 'Do {close%} more damage up close.', p: { close: .25 } },
     { n: 'Spikes', t: 'Send {thorns%} of the damage you take back to the enemy.', p: { thorns: .2 } },

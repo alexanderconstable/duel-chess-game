@@ -278,6 +278,22 @@ class Duel {
   blocked(x, z, r, y = 0) { return Math.abs(x) > ROOM - r || Math.abs(z) > ROOM - r || this.cover.some(c => c.h > y + STEP && Math.abs(x - c.x) < c.w + r && Math.abs(z - c.z) < c.d + r); }
   /* The platform or floor at a spot. */
   top(x, z) { let y = 0; for (const c of this.cover) if (c.walk && c.h > y && Math.abs(x - c.x) < c.w && Math.abs(z - c.z) < c.d) y = c.h; return y; }
+  /* Where a raised wall may stand: the nearest good spot in front, a little to one side or a little shorter if it has to be. Null if there is none. */
+  wallSpot(f, s, c) {
+    const g = ground(this.cover, f.x, f.z, f.y), S = Math.abs(s), C = Math.abs(c), turns = Math.min(S, C) > .6 * Math.max(S, C) ? [S > C, S <= C] : [S > C];
+    for (const half of [2.7, 2.1, 1.5]) for (const side of turns) for (const o of [0, .6, -.6, 1.2, -1.2, 1.8, -1.8]) { if (Math.abs(o) > half - .8) continue; for (const l of [2.4, 2, 2.8, 1.6, 3.2]) { const q = this.wallFits(f.x + (side ? Math.sign(s) * l : o), f.z + (side ? o : Math.sign(c) * l), side ? .4 : half, side ? half : .4, g); if (q) return q; } }
+    return null;
+  }
+  /* All of it on one flat floor or platform near the height g, and touching nothing: no cover, stairs, ladder, trapdoor, fighter or helper. */
+  wallFits(x, z, w, d, g) {
+    if (Math.abs(x) + w > ROOM || Math.abs(z) + d > ROOM) return null; const y = this.top(x, z), near = (px, pz, r) => Math.hypot(Math.max(0, Math.abs(px - x) - w), Math.max(0, Math.abs(pz - z) - d)) < r; if (Math.abs(y - g) > 1.35) return null;
+    for (const c of this.cover) if (Math.abs(x - c.x) < c.w + w + .1 && Math.abs(z - c.z) < c.d + d + .1 && (c.h > y + .01 || c.kind === 'step')) return null;
+    if (y) { const a = Math.ceil(w / .2), b = Math.ceil(d / .2); for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) if (this.top(x + w * (2 * i / a - 1), z + d * (2 * j / b - 1)) !== y) return null; }
+    for (const q of [...this.f, ...this.guards]) if (q.y < y + 3 && q.y + q.s.tall > y && near(q.x, q.z, q.s.rad + .05)) return null;
+    if (!y) for (const [tx, tz] of TRAPS[this.map]) if (Math.abs(x - tx) < TRAP.half + w && Math.abs(z - tz) < TRAP.half + d) return null;
+    if (this.map < PLAYMAPS) for (const l of LADDERS[this.map]) if (l.b < y + 3 && l.h > y && near(l.x + l.nx * .4, l.z + l.nz * .4, .95)) return null;
+    return { x, z, w, d, y };
+  }
   /* Trigger one of a fighter's three powers. */
   power(f, foe, i, inp) {
     const a = f.s.act[i]; if (!a || f.acd[i] > 0 || this.over || f.mode !== 'idle') return false; const s = Math.sin(f.a), c = Math.cos(f.a), dm = f.s.dm; let e = { k: 'power', i: f.i, of: a.k, n: a.n, x: f.x, y: f.y, z: f.z };
@@ -290,7 +306,7 @@ class Duel {
     else if (a.k === 'cloak') { f.cloak = a.time; f.burn = 0; }
     else if (a.k === 'mark') { foe.mark = a.time; foe.markBy = a.more; }
     else if (a.k === 'sky') f.rain = { n: a.count, next: 0, gap: a.gap, r: a.r, dmg: a.dmg, light: a.light };
-    else if (a.k === 'wall') { const side = Math.abs(s) > Math.abs(c); const x = f.x + (side ? Math.sign(s) * 2.4 : 0), z = f.z + (side ? 0 : Math.sign(c) * 2.4); this.cover.push({ kind: 'raised', x, z, w: side ? .4 : 2.7, d: side ? 2.7 : .4, h: f.y + 3, b: f.y, hp: TOUGH.raised * dm, max: TOUGH.raised * dm, t: a.time, id: ++this.id, o: f.i }); }
+    else if (a.k === 'wall') { const q = this.wallSpot(f, s, c); if (!q) { this.ev.push({ k: 'noroom', i: f.i, x: f.x, y: f.y, z: f.z }); return false; } this.cover.push({ kind: 'raised', x: q.x, z: q.z, w: q.w, d: q.d, h: q.y + 3, b: q.y, hp: TOUGH.raised * dm, max: TOUGH.raised * dm, t: a.time, id: ++this.id, o: f.i }); }
     else if (a.k === 'quake') { if (this.boom(f.x, f.y + .3, f.z, a.r, a.dmg * dm, f.i, true)) this.chill(foe, a.slow, 2); }
     else if (a.k === 'nova') { this.boom(f.x, f.y + 1.2, f.z, a.r, a.dmg * dm, f.i, true); for (let n = 0; n < a.count; n++) this.orb(f, f.a + n / a.count * 6.2832, 0, { ...f.s.gun, speed: 40 }, 0); }
     else if (a.k === 'orbs') for (let n = 0; n < a.count; n++) this.orb(f, f.a + (n - (a.count - 1) / 2) * .4, .15, { ...f.s.gun, dmg: a.dmg * dm, speed: 19, size: .34, life: 5 }, 3.2);

@@ -187,3 +187,4 @@ legend,.field{font:400 15px var(--fat);color:#ffe08a;letter-spacing:.02em}#level
 @media(max-width:900px),(pointer:coarse){#leans kbd{display:none}#leans button,#leans #lean-r{left:20px;right:auto;bottom:140px;width:56px;height:52px}#leans #lean-r{left:84px}}
 
 @media(max-width:700px){#shop{max-height:70%}}
+#fpsnow{color:#fff}.field small{display:block;font:500 13px/1.35 Figtree,system-ui,sans-serif;letter-spacing:0;color:var(--dim)}

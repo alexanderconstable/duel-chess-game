@@ -134,6 +134,10 @@ const WEAPON = {
   }
 };
 const TWO_HANDS = { 2: .34, 3: .42, 4: .46, 5: .4, 6: .45 }; // how far along the barrel the left hand holds
+const PAIRED = {}; // guns carried one in each hand, by weapon
+const bothHands = p => p.map((v, i) => i < 6 || i > 11 ? v : i === 7 || i === 8 || i === 9 ? p[i - 6] : -p[i - 6]); // a pose with the left hand mirroring the right
+/* Two guns take turns, starting with the right. Aiming uses only the right one. Gives the hand that fired last: 0 right, 1 left. */
+const handOf = (fig, f) => { if (!fig.pair) return 0; if (f.kick > (fig.kicked || 0) + .3) fig.turn = f.scope ? 0 : fig.turn ^ 1; fig.kicked = f.kick; return fig.turn; };
 
 /* ---------- figures ---------- */
 function face(g, M, y, z, w = 1) {
@@ -201,8 +205,9 @@ function buildFigure(type, team, lv = TROOPS[team]?.[type] || 1) {
   const hand = s => { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(mesh(sph(.075, 14), M.body), mesh(tor(.058, .02), M.trim, 0, -.05, -.02, 1.2)); g.position.set(s * .42, H * .5, .12); g.visible = false; body.add(g); return g; };
   const R = hand(-1), L = hand(1), weapons = [WEAPON[arm](M)];
   R.add(weapons[0]); fuse(weapons[0], 'gun' + arm); R.add(mountSight(SIGHTON[team][type] || 'iron', arm, M));
+  if (PAIRED[arm]) { const w = WEAPON[arm](M); fuse(w, 'gun' + arm); weapons.push(w); L.add(w, mountSight('iron', arm, M)); }
   if (TWO_HANDS[arm]) R.add(mesh(sph(.07, 14), M.body, .03, TWO_HANDS[arm], .06));
-  const fig = { type, arm, team, lv, bodyM: M.body, root, body, head, R, L, cape, grand, orbit, weapons, H, armed: 0, want: 0, two: !!TWO_HANDS[arm], pose: null, seed: Math.random() * 9 };
+  const fig = { type, arm, team, lv, bodyM: M.body, root, body, head, R, L, cape, grand, orbit, weapons, H, armed: 0, want: 0, two: !!TWO_HANDS[arm], pair: !!PAIRED[arm], turn: 1, pose: null, seed: Math.random() * 9 };
   setPose(fig, IDLE[type], 1); return fig;
 }
 const vA = new THREE.Vector3(), vB = new THREE.Vector3();
@@ -222,6 +227,7 @@ const IDLE = { 1: pose(.08, -.04, .16, 1.0), 2: pose(.14, -.02, .14, .85), 3: po
 const AIM = { 1: pose(.2, .1, .34, 1.57), 2: pose(.2, .02, .24, 1.57), 3: pose(.24, .08, .2, 1.57), 4: pose(.2, -.04, .28, 1.57), 5: pose(.18, -.06, .28, 1.57), 6: pose(.18, -.06, .28, 1.57) };
 const tmpP = new Array(16);
 function setPose(fig, target, k) {
+  if (fig.pair && target !== tmpP) target = bothHands(target);
   if (!fig.pose) fig.pose = [...target];
   const p = fig.pose, y = fig.H * (fig.type === 2 ? .47 : .5);
   for (let i = 0; i < 16; i++) p[i] += (target[i] - p[i]) * k;
@@ -241,7 +247,7 @@ function tickArms(fig, dt) {
    Leaning runs on springs, so a body swings past its target and settles instead of sliding there. */
 const GAIT = [0, 12, 9, 7, 6.5, 8, 7.5], HOP = [0, .17, .3, .07, .11, .1, .12], KICK = [0, .1, .05, .16, .22, .035, .09];
 function poseFighter(fig, f, t, dt) {
-  const T = fig.type, sp = Math.hypot(f.vx, f.vz), out = tmpP, base = AIM[T], c = Math.cos(f.a), s = Math.sin(f.a), fw = (f.vx * s + f.vz * c) / f.s.spd, sd = (f.vx * c - f.vz * s) / f.s.spd; let k = 16, spin = 0, sq = 0, lx = 0, lz = 0, stiff = 150;
+  const T = fig.type, sp = Math.hypot(f.vx, f.vz), out = tmpP, base = AIM[T], c = Math.cos(f.a), s = Math.sin(f.a), fw = (f.vx * s + f.vz * c) / f.s.spd, sd = (f.vx * c - f.vz * s) / f.s.spd; let k = 16, spin = 0, sq = 0, lx = 0, lz = 0, stiff = 150, jolt = 0;
   for (let i = 0; i < 16; i++) out[i] = base[i];
   twirl(fig, t); const bob = Math.sin(t * 3 + fig.seed), W = fig.sway || (fig.sway = { x: 0, z: 0, vx: 0, vz: 0, ph: fig.seed, on: false });
   if (f.mode !== fig.was) { fig.was = f.mode; fig.fall = Math.random() < .5 ? -1 : 1; W.x -= Math.round(W.x / 6.2832) * 6.2832; }
@@ -250,7 +256,7 @@ function poseFighter(fig, f, t, dt) {
     const m = Math.min(1, sp / f.s.spd), e = fig.entry; W.ph += dt * GAIT[T] * m; const hop = Math.abs(Math.sin(W.ph)), low = (1 - hop) ** 3;
     out[1] += bob * .012 + (hop - .5) * m * .05; out[15] += .02 * (1 - m) + bob * .008 * (1 - m) + hop * HOP[T] * m; sq = low * m * (T === 2 ? .13 : T === 4 ? .07 : .1) + bob * .008;
     lx = fw * .2; lz = -sd * .24; if (T === 1 || T === 4 || T === 6) lz += Math.sin(W.ph) * .08 * m; if (T === 2) lx += Math.cos(W.ph * 2) * .13 * m; if (T === 3 || T === 5) lz += Math.sin(t * 2.2 + fig.seed) * .03;
-    const kick = f.kick * KICK[fig.arm]; out[2] -= kick; out[3] -= kick * 1.9; lx -= kick * .8; sq += f.kick * KICK[T] * .25; if (f.hurt > 0) { lz += Math.sin(t * 70) * .09; lx -= .14; } k = 26;
+    const kick = f.kick * KICK[fig.arm]; if (fig.pair) jolt = kick; else { out[2] -= kick; out[3] -= kick * 1.9; } lx -= kick * .8; sq += f.kick * KICK[T] * .25; if (f.hurt > 0) { lz += Math.sin(t * 70) * .09; lx -= .14; } k = 26;
     if (e !== undefined && e < 1.7) { // drop in from above, land heavily, twirl the gun
       const fall = Math.min(1, Math.max(0, e / .42)); if (e < .42) { out[15] = 6 * (1 - fall * fall); sq = -.2; } else { const q = (e - .42) / .4; if (q < 1) sq = .3 * Math.cos(q * 7) * (1 - q); if (e > .85 && !fig.two) out[3] -= Math.min(1, (e - .85) / .6) * Math.PI * 2; else if (e > .85) { out[1] += Math.sin(Math.min(1, (e - .85) / .7) * Math.PI) * .25; out[3] -= Math.sin(Math.min(1, (e - .85) / .7) * Math.PI) * .9; } } k = 1000;
     }
@@ -262,6 +268,7 @@ function poseFighter(fig, f, t, dt) {
     else if (T === 3) { out[15] = .3 + Math.sin(w * 3) * .08; spin = w * 3; } else if (T === 4) { const q = Math.abs(Math.sin(w * 4)); out[15] = q * .35; sq = (1 - q) ** 3 * .15; lz = Math.sin(w * 4) * .12; }
     else if (T === 5) { spin = w * 5; out[15] = .15; lz = .08; } else { out[2] = .3; out[3] = .6 + Math.sin(w * 5) * .25; lx = -.16; out[15] = Math.abs(Math.sin(w * 3)) * .1; }
   } else { lx = -1.45; lz = fig.fall * .5; out[1] = .25; out[3] = -.4; out[15] = .1 + Math.max(0, .3 - f.mt) * .5; k = 10; stiff = 60; spin = fig.fall * f.mt * 3; }
+  if (fig.pair) { for (let i = 6; i < 12; i++) out[i] = i > 6 && i < 10 ? out[i - 6] : -out[i - 6]; const n = handOf(fig, f) * 6; out[2 + n] -= jolt; out[3 + n] -= jolt * 1.9; }
   const h = Math.min(dt, .033), damp = 2 * Math.sqrt(stiff) * .45; W.vx += ((lx - W.x) * stiff - W.vx * damp) * h; W.vz += ((lz - W.z) * stiff - W.vz * damp) * h; W.x += W.vx * h; W.z += W.vz * h;
   setPose(fig, out, 1 - Math.exp(-k * dt)); fig.body.rotation.set(W.x, spin, W.z); fig.body.scale.set(1 + sq * .55, 1 - sq, 1 + sq * .55);
   if (fig.arm === 5) { fig.whirl = (fig.whirl || 0) + ((f.firing ? 32 : 0) - (fig.whirl || 0)) * (1 - Math.exp(-6 * dt)); fig.weapons[0].rotation.y += fig.whirl * dt; }
