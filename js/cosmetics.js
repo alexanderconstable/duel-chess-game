@@ -38,8 +38,9 @@ const SHOP = {
     coins: { n: 'Coin shower', t: 'The loser bursts into gold coins that rain down.', p: 350, c: ['#ffd24a', '#f0a92a'] }, thunder: { n: 'Thunderbolt', t: 'Lightning strikes, and only ash is left.', p: 450, c: ['#fff6b0', '#7fd4ff'] }, fireworks: { n: 'Fireworks', t: 'The loser goes up in rockets that burst overhead.', p: 500, c: ['#ff5a6e', '#59fff0', '#ffe27a', '#b478ff'] }, hole: { n: 'Black hole', t: 'The loser is stretched and swallowed by a black hole.', p: 600, c: ['#0b0612', '#b478ff'] }, ufo: { n: 'Abduction', t: 'A flying saucer beams the loser up.', p: 700, c: ['#8fa0b4', '#7dffb0'] }, stomp: { n: 'Checkmate', t: 'A giant king drops from above and squashes the loser flat.', p: 800, c: ['#f2c14e', '#fff0c2'] } } }
 };
 const PERPIECE = { sight: 1, ko: 1 }; // bought and fitted for one kind of piece at a time, so each costs half
-SHOP.sight = { name: 'Sights', items: Object.fromEntries(Object.entries(SIGHTS).map(([k, s]) => [k, { n: s.n, p: s.p * 25, t: s.t + (k === 'iron' ? '' : ` Zooms ${s.zoom}x.`) }])) };
-for (const [k, c] of Object.entries(SHOP)) for (const o of Object.values(c.items)) o.p = Math.round(o.p / (PERPIECE[k] ? 50 : 25)); // priced in gems, which are scarce
+SHOP.sight = { name: 'Scopes', gold: 1, items: Object.fromEntries(Object.entries(SIGHTS).map(([k, s]) => [k, { n: s.n, p: s.p * 12, t: s.t + (k === 'iron' ? '' : ` Zooms ${s.zoom}x.`) }])) }; // not on the shop's shelves: these cost gold, in the upgrade trees
+const SCOPEGOLD = [0, 1, 1.1, 1.1, 1.3, 1.6, 1.8]; // a scope costs more on a stronger piece
+for (const [k, c] of Object.entries(SHOP)) if (!c.gold) for (const o of Object.values(c.items)) o.p = Math.round(o.p / (PERPIECE[k] ? 50 : 25)); // priced in gems, which are scarce
 const PLAIN = { set: 'classic', gun: 'steel', bullet: 'team', hat: 'none', ko: 'shatter' };
 const LOOK = [{ ...PLAIN }, { ...PLAIN }], SKIN = TEAM.map(t => ({ body: t.body, trim: t.trim }));
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -164,7 +165,8 @@ const Wallet = {
   /* t: which kind of piece, for the things that are bought piece by piece. */
   tag(k, i, t) { return k + '.' + i + (PERPIECE[k] ? '.' + t : ''); },
   has(k, i, t) { return !SHOP[k].items[i].p || this.me.own.includes(this.tag(k, i, t)); },
-  buy(k, i, t) { const p = SHOP[k].items[i].p; if (this.has(k, i, t) || this.me.gems < p) return false; this.me.gems -= p; this.me.own.push(this.tag(k, i, t)); this.equip(k, i, t); return true; },
+  tagged(k, i, t) { const p = SHOP[k].items[i].p; return SHOP[k].gold ? Math.round(p * SCOPEGOLD[t] / 5) * 5 : p; },
+  buy(k, i, t) { const p = this.tagged(k, i, t), purse = SHOP[k].gold ? 'coins' : 'gems'; if (this.has(k, i, t) || this.me[purse] < p) return false; this.me[purse] -= p; this.me.own.push(this.tag(k, i, t)); this.equip(k, i, t); return true; },
   equip(k, i, t) { if (!this.has(k, i, t)) return; if (k === 'sight') this.me.sights[t] = i; else if (k === 'ko') this.me.kos[t] = i; else this.me.eq[k] = i; this.save(); },
   worn(k, t) { return k === 'sight' ? this.me.sights[t] || 'iron' : k === 'ko' ? this.me.kos[t] || 'shatter' : this.me.eq[k]; },
   get look() { return { ...this.me.eq, kos: this.me.kos }; },

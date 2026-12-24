@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Duel chess</title>
-<meta name="claude:search" content="A 3D chess game where every capture becomes a first-person gunfight with aiming, scopes and cover in a great hall, and the winner keeps the square. Build your own army through a 500-level campaign of four seasons and hell, where goals, enemy armies, blocked squares, weather and fight twists change from level to level, with a shop round between levels to buy pieces or level them up, climb eight ranks from Copper to Champion in rated online games with a leaderboard, or play the computer, a friend on the same keyboard or a friend online. Finished games can be reviewed move by move, and gems buy skins for pieces, guns, bullets and hats. Similar to Battle Chess or Archon.">
+<meta name="claude:search" content="A 3D chess game where every capture becomes a first-person gunfight with aiming, scopes and cover in a great hall, and the winner keeps the square. Build your own army through a 500-level campaign of four seasons and hell, where goals, enemy armies, blocked squares, weather and fight twists change from level to level, with a shop round between levels to buy pieces or level them up, climb eight ranks from Copper to Champion in rated online games with a leaderboard, or play the computer, a friend on the same keyboard or a friend online. Gems buy skins for pieces, guns, bullets and hats. Similar to Battle Chess or Archon.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Lilita+One&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -24,7 +24,7 @@
     <div class="halves"><button type="button" id="toquick" class="big blue" data-medal="sky"><b>Quick game</b></button><button type="button" id="toonline" class="big purple" data-medal="friends"><b>Play a friend</b></button></div>
     <div class="row"><button type="button" id="toarm" data-art="shield">Troops <i class="coin"></i><span id="menugold"></span></button><button type="button" id="toshop" data-art="bag">Shop <i class="gem"></i><span id="menucoins"></span></button></div>
     <div class="row duo"><button type="button" id="toawards" data-art="trophy"><b>Achievements</b><small></small></button><button type="button" id="toascend" data-art="crown"><b>Ascension</b><small></small></button></div>
-    <div class="row small"><button type="button" id="tohelp" data-art="book">How to play</button><button type="button" id="totut" data-art="cap">Tutorial</button><button type="button" id="toaccount" data-art="friends">Account</button></div>
+    <div class="row small"><button type="button" id="tohelp" data-art="book">How to play</button><button type="button" id="totut" data-art="cap">Tutorial</button><button type="button" id="toset" data-art="gear">Settings</button><button type="button" id="toaccount" data-art="friends">Account</button></div>
   </div>
 </main>
 
@@ -182,18 +182,6 @@
   <div class="row"><button type="button" id="shopteam">Other side</button><button type="button" id="shopback" class="blue">Done</button></div></div>
 </section>
 
-<section id="review" class="panel" hidden>
-  <div class="ribbon"><h2>Game review</h2></div><div class="body">
-  <p id="revprog" role="status"></p>
-  <div id="revacc"><div id="revacc0"></div><div id="revacc1"></div></div>
-  <p class="cap">Ivory's winning chances</p>
-  <div id="revbox"><div id="revchart"></div><span id="revtip" hidden></span></div>
-  <div id="revtext" aria-live="polite"></div>
-  <ol id="revlist"></ol>
-  <div class="steps"><button type="button" id="rev0" aria-label="First move">⏮&#xFE0E;</button><button type="button" id="revprev" aria-label="Previous move">◀&#xFE0E;</button><button type="button" id="revplay">Play</button><button type="button" id="revnext" aria-label="Next move">▶&#xFE0E;</button><button type="button" id="rev1" aria-label="Last move">⏭&#xFE0E;</button></div>
-  <div class="row"><button type="button" id="revback" class="blue">Done</button></div></div>
-</section>
-
 <section id="online" class="panel" hidden>
   <div class="ribbon"><h2>Play a friend</h2></div><div class="body">
   <p id="netsay" role="status"></p>
@@ -232,14 +220,15 @@
 <script src="js/music.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/online.js"></script>
-<script src="js/review.js"></script>
 <script src="js/powers.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/hazards.js"></script>
 <script src="js/bosses.js"></script>
 <script src="js/replay.js"></script>
 <script src="js/campaign.js"></script>
 <script src="js/trials.js"></script>
+<script src="js/shots.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

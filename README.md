@@ -31,19 +31,20 @@ On your own computer (localhost) online play only links tabs of the same browser
 ## What's in it
 
 - A campaign of 500 levels: four seasons, then hell, with a shop round between levels
-- An upgrade tree for each kind of piece, with abilities
+- An upgrade tree for each kind of piece, with abilities, and scopes to buy with gold
 - Ascension: start the campaign over for crowns, and spend them on blessings that last for good
 - Quick games against five computer levels, or two players on one keyboard
-- Ranked games, game review, premoves and board arrows
+- Ranked games and premoves
 - 73 achievements in five tiers, from Easy to Impossible, that pay gems
 - A kill replay after every fight, following the last bullet
-- Leaning with Q and E, to peek and shoot round the edge of cover
+- Leaning, to peek and shoot round the edge of cover
+- Controls you can change, with leaning and the scope each set to hold or toggle
 - Hall hazards: chandeliers to shoot down, trapdoors, and fire that spreads
 - A second weapon for every piece, with its own upgrade tree and abilities
 - Boss kings with moves of their own on every tenth level
 - A daily challenge with streaks, and boss kings to fight one on one
 - Endless runs: fight after fight, with a gift after each win
-- Skins, scopes, hats and knockouts to buy with gems
+- Skins, hats, bullets and knockouts to buy with gems
 
 ## Where things are
 
@@ -61,5 +62,5 @@ On your own computer (localhost) online play only links tabs of the same browser
 | `js/powers.js`, `js/awards.js` | How abilities look, and achievements |
 | `js/campaign.js`, `js/ascend.js` | Levels, goals and the map, and ascension |
 | `js/world.js`, `js/models.js`, `js/themes.js` | Valley, hall, pieces and their looks |
-| `js/cosmetics.js`, `js/sights.js` | Shop, player's account, scopes |
-| `js/online.js`, `js/review.js`, `js/fx.js`, `js/music.js` | Online play, review, effects, music |
+| `js/cosmetics.js`, `js/sights.js`, `js/shots.js` | Shop, player's account, scopes, and the shop's pictures |
+| `js/online.js`, `js/keys.js`, `js/fx.js`, `js/music.js` | Online play, controls, effects, music |

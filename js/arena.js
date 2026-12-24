@@ -1,6 +1,6 @@
 /* Draws a gunfight in the great hall: first-person view, guns and scopes, bullets, fight HUD and player controls. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const KEYS_ONE = { KeyJ: 'fire', Space: 'dash', ShiftLeft: 'dash', KeyC: 'scope', KeyQ: 'leanl', KeyE: 'leanr', KeyF: 'use1', KeyR: 'use2', KeyX: 'use3', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'tiltup', ArrowDown: 'tiltdown', ArrowLeft: 'turnl', ArrowRight: 'turnr' };
+
 const KEYS_TWO = [
   { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', KeyF: 'fire', KeyG: 'dash' },
   { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyK: 'fire', KeyL: 'dash' }];
@@ -12,7 +12,7 @@ const RUBBLE = { stone: ['#cfc6b4', '#a79c8c', '#d8ccb6'], crate: ['#a87443', '#
 const CASTT = .62; // how long a fighter takes to use an ability, for show
 class Arena {
   constructor(scene, camera, world) {
-    Object.assign(this, { scene, camera, world, on: false, held: [{}, {}], hit: [{}, {}], stick: [0, 0], human: -1, aim: [{ a: 0, p: 0 }, { a: 0, p: 0 }], sens: 1, toggle: true, zoom: [0, 0], onunlock: null });
+    Object.assign(this, { scene, camera, world, on: false, held: [{}, {}], hit: [{}, {}], stick: [0, 0], human: -1, aim: [{ a: 0, p: 0 }, { a: 0, p: 0 }], sens: 1, toggle: true, leantap: false, zoom: [0, 0], onunlock: null });
     this.chips = new Burst(scene, new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ roughness: .5, envMapIntensity: .6 }), 420);
     this.sparks = new Burst(scene, new THREE.OctahedronGeometry(.6), new THREE.MeshBasicMaterial({ fog: false }), 760); this.kos = new Knockouts(scene, this.sparks, this.chips); this.kos.thud = () => { if (this.on) this.shake = .9; };
     this.shotG = new THREE.SphereGeometry(1, 10, 8); this.shotM = TEAM.map(t => new THREE.MeshBasicMaterial({ color: t.eye, fog: false })); this.coreM = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
@@ -29,12 +29,12 @@ class Arena {
   turn(i, dx, dy) { const A = this.aim[i], k = .0023 * this.sens / (1 + (this.sightOf(i).zoom - 1) * this.zoom[i]); A.a -= dx * k; A.p = Math.max(-1.3, Math.min(1.3, A.p - dy * k)); }
   bind() {
     addEventListener('keydown', e => { if (!this.on || this.paused) return; const m = this.maps(e.code); if (!m) return; e.preventDefault(); if (!e.repeat) this.press(m[0], m[1]); });
-    addEventListener('keyup', e => { const m = this.maps(e.code); if (!m) return; if (m[1] === 'scope' && m[0] === this.human) this.aimDown(false); else this.held[m[0]][m[1]] = false; });
+    addEventListener('keyup', e => { this.letUp(this.maps(e.code)); });
     addEventListener('blur', () => this.release());
     document.addEventListener('pointerlockerror', () => this.refused = true); document.addEventListener('pointerlockchange', () => { const l = this.locked; if (!l && this.was && !this.letgo && this.live && !this.paused) this.onunlock?.(); this.was = l; if (l) this.letgo = false; $('#duel').classList.toggle('locked', l); });
     /* Mouse buttons come from mouse events: a pointer only reports its first button, so shots fired with the right button down would be lost. */
-    addEventListener('mousedown', e => { if (this.human < 0 || !this.on || this.paused || e.target !== $('#scene')) return; e.preventDefault(); this.lock(); if (e.button === 2) this.aimDown(true); else if (!e.button) this.press(this.human, 'fire'); });
-    addEventListener('mouseup', e => { if (this.human < 0) return; if (e.button === 2) this.aimDown(false); else if (!e.button) this.held[this.human].fire = false; });
+    addEventListener('mousedown', e => { if (this.human < 0 || !this.on || this.paused || e.target !== $('#scene')) return; e.preventDefault(); this.lock(); const m = this.maps('Mouse' + e.button); if (m) this.press(...m); });
+    addEventListener('mouseup', e => { if (this.human >= 0) this.letUp(this.maps('Mouse' + e.button)); });
     /* Mouse: captured, it turns freely. If capture is refused, moving still turns, and resting at the edge keeps turning. */
     let px = null, py = 0; this.edge = [0, 0]; this.initFx();
     addEventListener('pointermove', e => {
@@ -47,7 +47,7 @@ class Arena {
     const drag = el => { let id = null, x = 0, y = 0; el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !this.on || this.human < 0) return; id = e.pointerId; x = e.clientX; y = e.clientY; }); el.addEventListener('pointermove', e => { if (e.pointerId !== id || !this.on || this.human < 0) return; this.turn(this.human, (e.clientX - x) * 2.6, (e.clientY - y) * 2.2); x = e.clientX; y = e.clientY; }); for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, e => { if (e.pointerId === id) id = null; }); };
     drag($('#scene')); drag($('#act-fire'));
     for (const b of $$('#pad button,#powers button,#leans button')) {
-      const a = b.dataset.a, tap = /^lean/.test(a); b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.human < 0) return; if (tap) { const h = this.held[this.human], on = !h[a]; h.leanl = h.leanr = false; h[a] = on; return; } /* on a phone a tap leans and another tap stands up, which leaves both thumbs free */ try { b.setPointerCapture(e.pointerId); } catch (x) {} if (a === 'scope') this.aimDown(true, true); else this.press(this.human, a); });
+      const a = b.dataset.a, tap = /^lean/.test(a); b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.human < 0) return; if (tap) { this.leanTap(a); return; } /* on a phone a tap leans and another tap stands up, which leaves both thumbs free */ try { b.setPointerCapture(e.pointerId); } catch (x) {} if (a === 'scope') this.aimDown(true, true); else this.press(this.human, a); });
       for (const k of ['pointerup', 'pointercancel']) b.addEventListener(k, () => { if (this.human >= 0 && a !== 'scope' && !tap) this.held[this.human][a] = false; });
       b.addEventListener('contextmenu', e => e.preventDefault());
     }
@@ -58,8 +58,11 @@ class Arena {
   }
   /* The sight: click once to raise it and again to lower it, or hold, as the player prefers. */
   aimDown(on, toggle = this.toggle) { const h = this.held[this.human]; if (!h) return; if (!toggle) h.scope = on; else if (on) h.scope = !h.scope; }
-  maps(code) { if (this.mode === 'two') { for (const i of [0, 1]) if (KEYS_TWO[i][code]) return [this.idx[i], KEYS_TWO[i][code]]; return null; } return this.human >= 0 && KEYS_ONE[code] ? [this.human, KEYS_ONE[code]] : null; }
-  press(i, a) { if (this.rep) { if (a === 'fire' || a === 'dash') this.rep.skip = true; return; } if (a === 'scope' && i === this.human) this.aimDown(true); else this.held[i][a] = true; if (this.on && this.D.over && this.done > 1.6 && (a === 'fire' || a === 'dash')) this.done = 99; /* skip the ending */ if (!this.live) { if (this.skipIntro && (a === 'fire' || a === 'dash')) this.skipIntro(); return; } this.hit[i][a] = true; }
+  /* Leaning by taps: one leans, the next stands up. */
+  leanTap(a) { const h = this.held[this.human], on = !h[a]; h.leanl = h.leanr = false; h[a] = on; }
+  letUp(m) { if (!m) return; const [i, a] = m, me = i === this.human; if (a === 'scope' && me) this.aimDown(false); else if (!(me && this.leantap && /^lean/.test(a))) this.held[i][a] = false; }
+  maps(code) { if (this.mode === 'two') { for (const i of [0, 1]) if (KEYS_TWO[i][code]) return [this.idx[i], KEYS_TWO[i][code]]; return null; } return this.human >= 0 && Keys.map[code] ? [this.human, Keys.map[code]] : null; }
+  press(i, a) { if (this.rep) { if (a === 'fire' || a === 'dash') this.rep.skip = true; return; } if (a === 'scope' && i === this.human) this.aimDown(true); else if (this.leantap && i === this.human && /^lean/.test(a)) this.leanTap(a); else this.held[i][a] = true; if (this.on && this.D.over && this.done > 1.6 && (a === 'fire' || a === 'dash')) this.done = 99; /* skip the ending */ if (!this.live) { if (this.skipIntro && (a === 'fire' || a === 'dash')) this.skipIntro(); return; } this.hit[i][a] = true; }
   release() { this.held = [{}, {}]; this.hit = [{}, {}]; this.stick = [0, 0]; }
 
   /* o: {types:[attacker,defender], teams:[..], lv:[..], map, human:index or -1, mode:'one'|'two'|'watch', skill:[..], names:[..], board:squares still standing} */
@@ -293,7 +296,7 @@ class Arena {
   }
   bars(k) {
     [this.left, 1 - this.left].forEach((i, s) => { const f = this.D.f[i], el = $(`#bar${s}`), h = f.hp / f.max; f.ghost = f.ghost === undefined ? h : Math.max(h, f.ghost + (h - f.ghost) * k * .5); el.style.setProperty('--hp', h); el.style.setProperty('--gh', f.ghost); el.querySelector('output').textContent = Math.ceil(f.hp); });
-    if (this.human >= 0) { const f = this.D.f[this.human], b = $('#act-dash'); b.style.setProperty('--c', 1 - f.dash / DASH_CD); b.classList.toggle('ready', !f.dash); $('#act-scope').classList.toggle('ready', !!f.scope); $('#lean-l').classList.toggle('ready', f.lean < -.3); $('#lean-r').classList.toggle('ready', f.lean > .3); $$('#powers button').forEach((b, n) => { const a = f.s.act[n]; if (!a) return; const c = f.acd[n]; b.style.setProperty('--c', 1 - c / a.cd); b.classList.toggle('ready', c <= 0); b.querySelector('kbd').textContent = c > 0 ? Math.floor((1 - c / a.cd) * 100) + '%' : SLOTKEY[n]; const now = c <= 0; if (now && b.dataset.was === '0') { Sound.play('mark'); } b.dataset.was = now ? '1' : '0'; }); }
+    if (this.human >= 0) { const f = this.D.f[this.human], b = $('#act-dash'); b.style.setProperty('--c', 1 - f.dash / DASH_CD); b.classList.toggle('ready', !f.dash); $('#act-scope').classList.toggle('ready', !!f.scope); $('#lean-l').classList.toggle('ready', f.lean < -.3); $('#lean-r').classList.toggle('ready', f.lean > .3); $$('#powers button').forEach((b, n) => { const a = f.s.act[n]; if (!a) return; const c = f.acd[n]; b.style.setProperty('--c', 1 - c / a.cd); b.classList.toggle('ready', c <= 0); b.querySelector('kbd').textContent = c > 0 ? Math.floor((1 - c / a.cd) * 100) + '%' : Keys.short('use' + (n + 1)); const now = c <= 0; if (now && b.dataset.was === '0') { Sound.play('mark'); } b.dataset.was = now ? '1' : '0'; }); }
   }
   close() {
     if (this.rep) { this.D = this.rep.D; this.rep = null; } this.tape = []; $('#warn').hidden = true; $('#replay').hidden = true; $('#duel').classList.remove('replaying'); this.world.mood(''); this.kos.clear(); this.unlock(); this.net = null; this.figs?.forEach(f => f.skin?.dispose()); this.ghosts?.forEach(q => { this.scene.remove(q.o); q.m.dispose(); }); this.ghosts = []; this.mine?.forEach(m => m && this.vs.remove(m.g, m.spell, m.sight.mark)); this.mine = [null, null];

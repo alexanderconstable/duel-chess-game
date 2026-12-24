@@ -1,4 +1,4 @@
-/* Gun sights. Everyone starts with iron sights; the rest are bought in the shop and fitted piece by piece.
+/* Gun sights. Everyone starts with iron sights; the rest are bought with gold in each piece's upgrade tree and swapped there freely.
    A sight changes how far you can zoom and what you aim with, never the damage.
    zoom: magnification. d: distance from the eye to the glass. r: radius of the glass. h: height above the gun. dim: how dark it gets round a magnified view.
    mark: the aiming mark, in shares of the glass radius: d dot [x,y,r], o ring [x,y,r,width], a arc [r,from,to,width] in turns, l line [x1,y1,x2,y2,width], p solid shape [points]. */
@@ -50,7 +50,7 @@ function holdSight(id, type, M) {
   for (const [k, ...a] of S.mark) { let m; if (k === 'd') { m = new THREE.Mesh(new THREE.CircleGeometry(a[2], 24), paint(a[3] || S.c)); m.position.set(a[0], a[1], 0); } else if (k === 'o') m = new THREE.Mesh(new THREE.RingGeometry(a[2] - a[3] / 2, a[2] + a[3] / 2, 48), paint(S.c)); else if (k === 'a') m = new THREE.Mesh(new THREE.RingGeometry(a[0] - a[3] / 2, a[0] + a[3] / 2, 48, 1, a[1] * Math.PI * 2, (a[2] - a[1]) * Math.PI * 2), paint(S.c)); else if (k === 'l') { const [x, y, X, Y, t] = a; m = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(X - x, Y - y), t), paint(S.c)); m.position.set((x + X) / 2, (y + Y) / 2, 0); m.rotation.z = Math.atan2(Y - y, X - x); } else m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(a[0].map(q => new THREE.Vector2(...q)))), paint(S.c)); m.renderOrder = 20 + mark.children.length; mark.add(m); }
   mark.visible = false; return { id, S, g, near, far, dim, mark, mats: Object.values(mat) };
 }
-/* A small picture of what you see through it, for the shop. */
+/* A small picture of what you see through it, for the upgrade tree. */
 function sightIcon(id) {
   const S = SIGHTS[id], c = v => (v * 40).toFixed(1), T = Math.PI * 2; if (id === 'iron') return '<svg class="view" viewBox="-60 -30 120 60" aria-hidden="true"><path d="M-22 30V-4h12v18h20V-4h12v34zM-3 30V-4h6v34z" fill="#59606c"/><circle cy="-4" r="4" fill="#59fff0"/></svg>';
   const body = S.mark.map(([k, ...a]) => k === 'd' ? `<circle cx="${c(a[0])}" cy="${c(-a[1])}" r="${Math.max(1.6, a[2] * 40).toFixed(1)}" fill="${a[3] || S.c}"/>` : k === 'o' ? `<circle r="${c(a[2])}" fill="none" stroke="${S.c}" stroke-width="${Math.max(1.2, a[3] * 40)}"/>` : k === 'a' ? `<path d="M${c(Math.cos(a[1] * T) * a[0])} ${c(-Math.sin(a[1] * T) * a[0])}A${c(a[0])} ${c(a[0])} 0 1 0 ${c(Math.cos(a[2] * T) * a[0])} ${c(-Math.sin(a[2] * T) * a[0])}" fill="none" stroke="${S.c}" stroke-width="2"/>` : k === 'l' ? `<path d="M${c(a[0])} ${c(-a[1])}L${c(a[2])} ${c(-a[3])}" stroke="${S.c}" stroke-width="${Math.max(1, a[4] * 40)}"/>` : `<path d="M${a[0].map(p => c(p[0]) + ' ' + c(-p[1])).join('L')}Z" fill="${S.c}"/>`).join('');

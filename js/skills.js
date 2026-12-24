@@ -71,7 +71,7 @@ const SKILLS = {
 };
 /* The reward for level 100: all three powers are ready when a fight starts. */
 ['Passed pawn', 'Grand tour', 'Archbishop', 'Citadel', 'Empress', 'Emperor'].forEach((n, i) => SKILLS[i + 1].push({ n, t: 'Start every fight with all three powers fully charged.', p: { master: 1 } }));
-const SKILLSTEP = 10, SKILLN = 11, SLOTAT = [0, 4, 9], SLOTKEY = ['F', 'R', 'X']; // which of them are powers, and their keys
+const SKILLSTEP = 10, SKILLN = 11, SLOTAT = [0, 4, 9]; // which of them are powers
 const unlockAt = i => i ? i * SKILLSTEP : 1, skillCount = lv => lv < 1 ? 0 : Math.min(SKILLN, Math.floor(lv / SKILLSTEP) + 1);
 /* What every level past the one that unlocked an ability adds to it, as a share of its first value. Charge needed goes down instead. */
 const GROW_A = { cd: -.0026, dmg: .009, hp: .01, amt: .006, time: .005, more: .006, heal: .006, rate: .005, spd: .004, armor: .002, r: .002, dist: .006, n: .006, slow: .0006 };
