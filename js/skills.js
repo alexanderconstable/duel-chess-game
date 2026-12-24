@@ -47,7 +47,7 @@ const SKILLS = {
     { n: 'Buttress', t: 'Have {hp%} more health.', p: { hp: .2 } },
     { n: 'Fortress', t: 'For {time} seconds take {armor%} less damage and fire {rate%} faster.', a: { k: 'rage', by: 'hit', cd: 28, time: 7, dmg: .1, rate: .4, spd: 0, armor: .65 } }],
   5: [
-    { n: 'Blink', t: 'Vanish and appear up to {dist} metres away, even on a platform, with {more%} more damage for 2 seconds.', a: { k: 'blink', by: 'near', cd: 6, dist: 11, more: .6 } },
+    { n: 'Blink', t: 'Appear up to {dist} metres away, even on a platform. You stay invisible for 0.75 seconds, even while you shoot, and do {more%} more damage for 2 seconds.', a: { k: 'blink', by: 'near', cd: 6, dist: 11, more: .6 } },
     { n: 'Crown jewels', t: 'Start every fight with a shield worth {ward%} of your health.', p: { ward: .3 } },
     { n: 'Elegance', t: '{evade%} of bullets pass you by.', p: { evade: .16 } },
     { n: 'Crescendo', t: 'Keep firing and your damage climbs, up to {ramp%} more.', p: { ramp: .4 } },

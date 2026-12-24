@@ -9,6 +9,7 @@ const DEBRIS = { table: '#8a5a38', shelf: '#8a5a38', crate: '#b07b45', barrel: '
 
 const GLYPH = ['', '♟', '♞', '♝', '♜', '♛', '♚'].map(g => g && g + '\uFE0E');
 const RUBBLE = { stone: ['#cfc6b4', '#a79c8c', '#d8ccb6'], crate: ['#a87443', '#7d5230', '#c99a63'], barrel: ['#8a5a38', '#5f3a22', '#ffb03a'], tipped: ['#7d5230', '#6b4029', '#b08a5c'], shelf: ['#6b4029', '#46291c', '#c9b28c'], sofa: ['#c0283f', '#7d1220', '#e8d9c4'], planter: ['#cfc6b4', '#5b4030', '#7a5a40'], rail: ['#7d5230', '#c99a3f', '#c9b28c'] }, D2 = (f, e) => Math.hypot(f.x - e.x, f.z - e.z);
+const put = (el, v) => { v = String(v); if (el.textContent !== v) el.textContent = v; }; // writes only what changed, so the page is not laid out again for nothing
 const CASTT = .62; // how long a fighter takes to use an ability, for show
 class Arena {
   constructor(scene, camera, world) {
@@ -140,7 +141,7 @@ class Arena {
       if (N && !N.host) { N.send(inp[this.human]); const d = N.state(); if (d) D.apply(d); }
       for (let k = 0; k < n; k++) { D.step(dt / n, inp.map((v, i) => v ? (k ? { ...v, dash: false, use: 0 } : v) : this.brains[i](D.f[i], D.f[1 - i], D, dt / n))); this.record(); this.events(); }
       if (N && N.host) N.share(D);
-      $('#clock').textContent = Math.max(0, Math.ceil(DUEL_TIME - D.t));
+      put($('#clock'), Math.max(0, Math.ceil(DUEL_TIME - D.t)));
     }
     this.place(dt); this.props(); this.effects(dt); this.bars(1 - Math.exp(-raw * 5)); this.hud(raw);
     if (D.over) { if (!this.done) this.unlock(); this.done += raw; this.slow = this.done < .8 ? .3 : 1; if (this.done > 2.3 && this.done < 50 && !this.shown) { this.shown = true; if (this.tape.length && this.startReplay()) return; } if (this.done > 4) { this.live = false; const f = this.finish; this.finish = null; f?.(D.winner); } }
@@ -178,19 +179,19 @@ class Arena {
     if (!D.over) this.cut = false; E.x += ARENA.x; L.x += ARENA.x; if (snap) k = 1; this.eye.lerp(E, k); this.look.lerp(L, k); C.fov = fov; C.aspect = innerWidth / innerHeight; C.updateProjectionMatrix(); C.position.copy(this.eye); if (this.shake && !CALM) { const q = this.shake ** 2 * .3; C.position.x += (Math.random() - .5) * q; C.position.y += (Math.random() - .5) * q; } C.lookAt(this.look);
   }
   fp(i, aspect) {
-    const f = this.D.f[i], A = this.aim[i], C = this.camera, m = this.mine[i], z = this.zoom[i], q = CALM ? 0 : this.shake ** 2 * .03, a = A.a + (Math.random() - .5) * q, p = A.p + (Math.random() - .5) * q + f.kick * KICK[f.s.key] * .06, c = Math.cos(p);
-    const y = f.y + f.s.tall * EYE - (f.mode === 'dash' && f.leap ? -.25 : 0) - (f.mode === 'dash' ? .25 : 0) - Math.abs(Math.sin(m?.ph || 0)) * .05 * (1 - z), base = aspect < 1 ? 84 : 66 + (f.mode === 'dash' ? 8 : 0), fov = 2 * Math.atan(Math.tan(base * Math.PI / 360) / (1 + (this.sightOf(i).zoom - 1) * z)) * 180 / Math.PI;
+    const f = this.D.f[i], A = this.aim[i], C = this.camera, m = this.mine[i], z = this.zoom[i], mag = 1 + (this.sightOf(i).zoom - 1) * z, q = CALM ? 0 : this.shake ** 2 * .03 / mag, a = A.a + (Math.random() - .5) * q, p = A.p + (Math.random() - .5) * q + f.kick * KICK[f.s.key] * .06 / Math.sqrt(mag), c = Math.cos(p);
+    const y = f.y + f.s.tall * EYE - (f.mode === 'dash' && f.leap ? -.25 : 0) - (f.mode === 'dash' ? .25 : 0) - Math.abs(Math.sin(m?.ph || 0)) * .05 * (1 - z), base = aspect < 1 ? 84 : 66 + (f.mode === 'dash' ? 8 : 0), fov = 2 * Math.atan(Math.tan(base * Math.PI / 360) / mag) * 180 / Math.PI;
     C.fov = fov; C.aspect = aspect; C.updateProjectionMatrix(); C.position.set(ARENA.x + f.x + (f.lx || 0), y, f.z + (f.lz || 0)); C.lookAt(C.position.x + Math.sin(a) * c, y + Math.sin(p), C.position.z + Math.cos(a) * c); if (f.lean) C.rotateZ(-f.lean * (CALM ? .07 : .2) * (1 - z * .4)); // the head tips over with the lean
   }
   /* Draw the fight: one view, or one for each half of a shared screen. */
   render(R) {
     const split = this.mode === 'two' && this.through(0), W = innerWidth, H = innerHeight, list = split ? this.idx : [this.view]; this.vs.environment = this.scene.environment; R.autoClear = true;
     list.forEach((i, n) => {
-      const w = split ? W / 2 : W, own = this.through(i); if (split) { this.fp(i, w / H); R.setScissorTest(true); R.setScissor(n * w, 0, w, H); R.setViewport(n * w, 0, w, H); R.shadowMap.autoUpdate = !n; }
+      const w = split ? W / 2 : W, own = this.through(i); if (split) { this.fp(i, w / H); R.setScissorTest(true); R.setScissor(n * w, 0, w, H); R.setViewport(n * w, 0, w, H); }
       this.tableLod(); const g = this.figs[i].root, was = g.visible; if (own) g.visible = false; R.render(this.scene, this.camera); g.visible = was;
       if (own && this.mine[i]) { this.mine.forEach((m, j) => { if (m) { m.g.visible = j === i; if (j !== i) m.spell.visible = false; m.sight.mark.visible = j === i && this.zoom[i] > .55; } }); this.vc.aspect = w / H; this.vc.fov = w < H ? 66 : 52; this.vc.updateProjectionMatrix(); R.autoClear = false; R.clearDepth(); const sh = R.shadowMap.enabled; R.render(this.vs, this.vc); R.autoClear = true; }
     });
-    if (split) { R.setScissorTest(false); R.setViewport(0, 0, W, H); R.shadowMap.autoUpdate = true; }
+    if (split) { R.setScissorTest(false); R.setViewport(0, 0, W, H); }
   }
   /* Where a fighter's bullets appear to come from. */
   muzzle(i) {
@@ -295,8 +296,8 @@ class Arena {
     const s = document.createElement('span'); s.textContent = text; s.className = cls || ''; s.style.left = (v.x * .5 + .5) * 100 + '%'; s.style.top = (.5 - v.y * .5) * 100 + '%'; box.append(s); setTimeout(() => s.remove(), 850);
   }
   bars(k) {
-    [this.left, 1 - this.left].forEach((i, s) => { const f = this.D.f[i], el = $(`#bar${s}`), h = f.hp / f.max; f.ghost = f.ghost === undefined ? h : Math.max(h, f.ghost + (h - f.ghost) * k * .5); el.style.setProperty('--hp', h); el.style.setProperty('--gh', f.ghost); el.querySelector('output').textContent = Math.ceil(f.hp); });
-    if (this.human >= 0) { const f = this.D.f[this.human], b = $('#act-dash'); b.style.setProperty('--c', 1 - f.dash / DASH_CD); b.classList.toggle('ready', !f.dash); $('#act-scope').classList.toggle('ready', !!f.scope); $('#lean-l').classList.toggle('ready', f.lean < -.3); $('#lean-r').classList.toggle('ready', f.lean > .3); $$('#powers button').forEach((b, n) => { const a = f.s.act[n]; if (!a) return; const c = f.acd[n]; b.style.setProperty('--c', 1 - c / a.cd); b.classList.toggle('ready', c <= 0); b.querySelector('kbd').textContent = c > 0 ? Math.floor((1 - c / a.cd) * 100) + '%' : Keys.short('use' + (n + 1)); const now = c <= 0; if (now && b.dataset.was === '0') { Sound.play('mark'); } b.dataset.was = now ? '1' : '0'; }); }
+    [this.left, 1 - this.left].forEach((i, s) => { const f = this.D.f[i], el = $(`#bar${s}`), h = f.hp / f.max; f.ghost = f.ghost === undefined ? h : Math.max(h, f.ghost + (h - f.ghost) * k * .5); el.style.setProperty('--hp', h); el.style.setProperty('--gh', f.ghost); put(el.querySelector('output'), Math.ceil(f.hp)); });
+    if (this.human >= 0) { const f = this.D.f[this.human], b = $('#act-dash'); b.style.setProperty('--c', 1 - f.dash / DASH_CD); b.classList.toggle('ready', !f.dash); $('#act-scope').classList.toggle('ready', !!f.scope); $('#lean-l').classList.toggle('ready', f.lean < -.3); $('#lean-r').classList.toggle('ready', f.lean > .3); $$('#powers button').forEach((b, n) => { const a = f.s.act[n]; if (!a) return; const c = f.acd[n]; b.style.setProperty('--c', 1 - c / a.cd); b.classList.toggle('ready', c <= 0); put(b.querySelector('kbd'), c > 0 ? Math.floor((1 - c / a.cd) * 100) + '%' : Keys.short('use' + (n + 1))); const now = c <= 0; if (now && b.dataset.was === '0') { Sound.play('mark'); } b.dataset.was = now ? '1' : '0'; }); }
   }
   close() {
     if (this.rep) { this.D = this.rep.D; this.rep = null; } this.tape = []; $('#warn').hidden = true; $('#replay').hidden = true; $('#duel').classList.remove('replaying'); this.world.mood(''); this.kos.clear(); this.unlock(); this.net = null; this.figs?.forEach(f => f.skin?.dispose()); this.ghosts?.forEach(q => { this.scene.remove(q.o); q.m.dispose(); }); this.ghosts = []; this.mine?.forEach(m => m && this.vs.remove(m.g, m.spell, m.sight.mark)); this.mine = [null, null];

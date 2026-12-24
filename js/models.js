@@ -34,6 +34,21 @@ function pattern(m, k = 0, c2 = '#fff', c3 = '#fff', s = 1) {
   };
   m.customProgramCacheKey = () => 'pattern'; return m;
 }
+/* A cheaper surface for big, dull things such as walls, floors and furniture: plain lighting, with the glow of the sky worked out from two colours
+   instead of looked up in a picture. amb: how much of that glow. sheen: how much it shines when seen from a low angle. */
+const GLOW = { uLo: { value: new THREE.Color('#f9dfe6') }, uHi: { value: new THREE.Color('#9fc0e6') } };
+function dull(color, more = {}, amb = .4, sheen = 0) {
+  const { shine, ...rest } = more, m = shine ? new THREE.MeshPhongMaterial({ color, shininess: shine, specular: '#3a3632', ...rest }) : new THREE.MeshLambertMaterial({ color, ...rest }), u = { uAmb: { value: amb }, uSheen: { value: sheen } };
+  const hook = q => { Object.assign(q.uniforms, u, GLOW); q.fragmentShader = 'uniform float uAmb,uSheen; uniform vec3 uLo,uHi;\n' + q.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    reflectedLight.indirectDiffuse += mix(uLo, uHi, dot(normal, normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5) * uAmb * (diffuseColor.rgb*.96 + .03 + uSheen*pow(1.-clamp(dot(normal, normalize(vViewPosition)),0.,1.),5.));`); };
+  let own = hook; Object.defineProperty(m, 'onBeforeCompile', { get: () => own, set: f => { own = (q, r) => { f(q, r); hook(q); }; } }); let key = () => ''; Object.defineProperty(m, 'customProgramCacheKey', { get: () => () => 'dull' + key(), set: f => { key = f; } }); return m;
+}
+/* Soft shadow edges from four looks at the shadow map instead of twenty-five. */
+{ const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
+  if (a > 0 && b > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+      vec2 grid = shadowMapSize * .5, at = shadowCoord.xy * grid - .5, f = fract(at), uv = (floor(at) + .5) / grid, d = 1. / grid;
+      shadow = mix(mix(texture2DCompare(shadowMap, uv, shadowCoord.z), texture2DCompare(shadowMap, uv + vec2(d.x, 0.), shadowCoord.z), f.x), mix(texture2DCompare(shadowMap, uv + vec2(0., d.y), shadowCoord.z), texture2DCompare(shadowMap, uv + d, shadowCoord.z), f.x), f.y);
+    ` + C.shadowmap_pars_fragment.slice(b); }
 function setPattern(m, k = 0, c2 = '#fff', c3 = '#fff', s = 1) { const u = m.pat; u.uK.value = k; u.uC2.value.set(c2); u.uC3.value.set(c3); u.uS.value = s; }
 const MAT = TEAM.map((t, i) => ({
   body: pattern(std(t.body, .34), -1), trim: std(t.trim, .3, .85, { envMapIntensity: 1 }), cloth: std(t.cloth, .6, 0, { side: THREE.DoubleSide }),
@@ -43,8 +58,8 @@ const MAT = TEAM.map((t, i) => ({
 
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = f());
-const lathe = (k, pts, seg = 44) => geo(k, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg));
-const curve = (...p) => new THREE.SplineCurve(p.map(q => new THREE.Vector2(q[0], q[1]))).getPoints(22).map(v => [Math.max(0, v.x), v.y]);
+const lathe = (k, pts, seg = 32) => geo(k, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg));
+const curve = (...p) => new THREE.SplineCurve(p.map(q => new THREE.Vector2(q[0], q[1]))).getPoints(15).map(v => [Math.max(0, v.x), v.y]);
 const BASE = [[0, 0], [.36, 0], [.385, .015], [.39, .05], [.375, .08], [.335, .1], [.33, .125], [.325, .16], [.29, .195]];
 const PROFILE = {
   1: [...BASE, ...curve([.265, .21], [.17, .32], [.125, .47], [.12, .58]), [.2, .6], [.215, .62], [.2, .645], [.1, .67]],
@@ -61,24 +76,60 @@ function mesh(g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
 const cyl = (a, b, h, s = 14) => geo('c' + [a, b, h, s], () => new THREE.CylinderGeometry(a, b, h, s));
 const box = (x, y, z) => geo('b' + [x, y, z], () => new THREE.BoxGeometry(x, y, z));
 const sph = (r, s = 18) => geo('s' + r + s, () => new THREE.SphereGeometry(r, s, Math.ceil(s * .7)));
-const tor = (r, t) => geo('t' + r + t, () => new THREE.TorusGeometry(r, t, 8, 32));
+const tor = (r, t) => geo('t' + r + t, () => new THREE.TorusGeometry(r, t, 6, 28));
 const extrude = (k, shape, depth, bevel) => geo(k, () => { const g = new THREE.ExtrudeGeometry(shape(), { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 14 }); g.translate(0, 0, -depth / 2); return g; });
 
 /* ---------- guns: barrel along +y, sights towards -z, grip towards +z ---------- */
 function gun(tip, ...parts) { const g = new THREE.Group(); g.add(...parts); g.userData = { tip }; return g; }
-const grip = (M, z = .07, h = .16) => mesh(box(.05, .07, h), M.wood, 0, -.01, z, -.25);
+const QUART = Math.PI / 2, gRow = (a, b, n, f) => Array.from({ length: n }, (_, i) => f(a + (b - a) * (n > 1 ? i / (n - 1) : 0), i)); // the same part n times over, evenly from a to b
+const gGrip = (M, z = .07, h = .16) => { // a wooden grip: checkered sides, a badge, a metal cap and a strap down the back
+  const g = new THREE.Group(), out = []; g.position.set(0, -.01, z); g.rotation.x = -.25; const add = (...m) => out.push(...m);
+  add(mesh(box(.046, .066, h), M.wood), mesh(box(.052, .074, .016), M.gtrim, 0, 0, h / 2), mesh(box(.022, .076, h * .9), M.gun, 0, 0, 0), mesh(cyl(.012, .012, .056, 14), M.gtrim, 0, 0, -h * .16, 0, 0, QUART), ...gRow(0, h * .38, 5, q => mesh(box(.052, .05, .005), M.dark, 0, 0, q)));
+  return out.map(m => { g.add(m); m.updateMatrix(); g.updateMatrix(); m.applyMatrix4(g.matrix); return m; });
+};
+/* A trigger inside its guard. y, z: the middle of the guard, below the gun. */
+const gTrig = (M, y = .05, z = .045, r = .03) => [mesh(tor(r, .0055), M.gtrim, 0, y, z, 0, QUART), mesh(box(.012, .012, r * 1.3), M.gtrim, 0, y - .004, z - .006, .35)];
+const gPins = (m, w, ...at) => at.map(([y, z, r = .008]) => mesh(cyl(r, r, w, 10), m, 0, y, z, 0, 0, QUART)); // bolts from side to side
+const gBore = (M, r, y, x = 0, z = 0) => mesh(cyl(r, r, .01, 16), M.dark, x, y, z); // the hole in the end of a barrel
+const gBand = (m, r, t, y, x = 0, z = 0) => mesh(tor(r, t), m, x, y, z, QUART);
+const gRound = (M, r, l) => (x, y, z, rx = 0, rz = 0) => [mesh(cyl(r, r, l, 8), M.gtrim, x, y, z, rx, 0, rz)]; // a cartridge
 const WEAPON = {
-  1: M => gun(.36, mesh(box(.06, .3, .075), M.gun, 0, .15, -.02), mesh(cyl(.02, .02, .08), M.barrel, 0, .32, -.025, 0), grip(M), mesh(box(.064, .05, .02), M.gtrim, 0, .03, -.06)),
-  2: M => gun(.6, mesh(box(.08, .38, .1), M.gun, 0, .17, -.02), mesh(cyl(.024, .024, .22), M.barrel, 0, .47, -.03), mesh(box(.05, .08, .26), M.gtrim, 0, .2, .13), grip(M), mesh(box(.05, .2, .05), M.gun, 0, -.12, 0), mesh(box(.085, .04, .03), M.cloth, 0, .3, -.075)),
-  3: M => gun(1.02, mesh(box(.07, .42, .09), M.wood, 0, .16, 0), mesh(cyl(.02, .026, .66), M.barrel, 0, .68, -.02), mesh(cyl(.034, .034, .09), M.gtrim, 0, .98, -.02), grip(M), mesh(box(.06, .28, .11), M.wood, 0, -.2, .03), mesh(box(.074, .03, .1), M.gtrim, 0, .36, 0)),
-  4: M => gun(.74, mesh(box(.12, .34, .13), M.gun, 0, .14, 0), mesh(cyl(.045, .05, .46), M.barrel, -.045, .5, -.03), mesh(cyl(.045, .05, .46), M.barrel, .045, .5, -.03), mesh(cyl(.13, .13, .11, 20), M.cloth, 0, .2, .14, 0, 0, Math.PI / 2), mesh(cyl(.05, .05, .12, 12), M.gtrim, 0, .2, .14, 0, 0, Math.PI / 2), mesh(box(.21, .05, .11), M.gtrim, 0, .68, -.03), grip(M, .1)),
-  5(M) {
-    const p = [mesh(cyl(.11, .11, .3, 20), M.gtrim, 0, .1, 0), mesh(cyl(.125, .125, .04, 20), M.cloth, 0, .26, 0), mesh(cyl(.12, .12, .05, 20), M.gtrim, 0, .74, 0), mesh(cyl(.035, .035, .62, 12), M.glow, 0, .5, 0), grip(M, .13), mesh(box(.06, .05, .1), M.gun, 0, .3, .14)];
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; p.push(mesh(cyl(.026, .026, .56, 10), M.barrel, Math.sin(a) * .078, .52, Math.cos(a) * .078)); } return gun(.82, ...p);
+  /* a duelling pistol: ribbed slide, open port, hammer, rail under the barrel */
+  1: M => gun(.36, mesh(box(.056, .285, .044), M.gun, 0, .152, -.036), mesh(box(.048, .25, .036), M.barrel, 0, .135, .002), mesh(box(.04, .29, .008), M.gun, 0, .152, -.06), mesh(cyl(.02, .022, .06, 16), M.barrel, 0, .315, -.036), gBore(M, .012, .342, 0, -.036), mesh(cyl(.009, .009, .04, 10), M.gtrim, 0, .285, -.004), gBand(M.gtrim, .022, .004, .3, 0, -.036),
+    ...gRow(.022, .068, 5, y => mesh(box(.06, .005, .036), M.dark, 0, y, -.036)), ...gRow(.232, .262, 3, y => mesh(box(.06, .005, .03), M.dark, 0, y, -.036)), mesh(box(.03, .06, .026), M.dark, .0145, .175, -.044), mesh(cyl(.0085, .0085, .05, 10), M.gtrim, .016, .175, -.046), mesh(box(.014, .03, .03), M.gtrim, 0, -.004, -.045, .5), mesh(box(.062, .034, .008), M.gtrim, 0, .118, -.012),
+    ...gRow(.17, .24, 4, y => mesh(box(.036, .01, .014), M.gun, 0, y, .025)), mesh(box(.034, .095, .01), M.gun, 0, .205, .019), ...gPins(M.gtrim, .056, [.1, .008], [.055, .004, .006], [.235, .006, .006]), ...gTrig(M, .055, .045), ...gGrip(M)),
+  /* the knight's short gun: vented shroud, curved magazine, folding wire stock, a mane down its spine */
+  2: M => gun(.6, mesh(box(.07, .36, .07), M.gun, 0, .18, -.03), mesh(box(.058, .3, .036), M.barrel, 0, .15, .018), mesh(box(.034, .3, .01), M.gun, 0, .19, -.066), ...gRow(.075, .33, 9, y => mesh(box(.04, .014, .008), M.gun, 0, y, -.07)), mesh(cyl(.034, .034, .17, 18), M.gun, 0, .44, -.03), ...gRow(.39, .49, 4, y => mesh(box(.07, .013, .02), M.dark, 0, y, -.03)), ...gRow(.39, .49, 4, y => mesh(box(.02, .013, .07), M.dark, 0, y, -.03)), mesh(cyl(.02, .02, .1, 14), M.barrel, 0, .54, -.03), mesh(cyl(.03, .026, .045, 14), M.gtrim, 0, .575, -.03), gBore(M, .014, .597, 0, -.03),
+    mesh(box(.04, .075, .1), M.gtrim, 0, .195, .07), mesh(box(.038, .072, .08), M.gun, 0, .2, .145, -.14), mesh(box(.036, .07, .08), M.gun, 0, .218, .212, -.36), mesh(box(.044, .078, .014), M.gtrim, 0, .234, .252, -.36), ...gRow(.12, .22, 5, z => mesh(box(.041, .05, .004), M.dark, 0, .196 + Math.max(0, z - .13) * .24, z, -.12 - Math.max(0, z - .13) * 2.4)),
+    mesh(box(.03, .07, .03), M.dark, .024, .24, -.04), ...gRound(M, .009, .05)(.028, .24, -.04), mesh(cyl(.009, .009, .05, 10), M.gtrim, .05, .3, -.045, 0, 0, QUART), mesh(sph(.014, 10), M.gtrim, .076, .3, -.045), ...gRow(.03, .32, 7, (y, i) => mesh(box(.012, .045, .02 + (i % 2) * .008), M.cloth, -.041, y, -.03, .3)),
+    ...[-1, 1].map(s => mesh(cyl(.007, .007, .2, 8), M.barrel, s * .024, -.09, -.02)), mesh(box(.062, .016, .12), M.gun, 0, -.19, .015), ...gRow(-.03, .06, 4, z => mesh(box(.066, .02, .01), M.dark, 0, -.192, z)), ...gPins(M.gtrim, .076, [.06, -.02], [.14, -.03, .006], [.33, -.02, .01]), ...gTrig(M, .06, .05), ...gGrip(M)),
+  /* the bishop's sniper rifle: long fluted barrel, slotted brake, bolt, cheek rest and a folded pair of legs */
+  3: M => gun(1.02, mesh(box(.062, .4, .07), M.wood, 0, .19, .012), mesh(box(.05, .2, .06), M.wood, 0, .47, .006), mesh(cyl(.032, .032, .3, 16), M.gun, 0, .17, -.022), mesh(cyl(.022, .029, .6, 16), M.barrel, 0, .6, -.022), ...gRow(0, 5, 6, i => mesh(box(.004, .34, .056), M.dark, 0, .66, -.022, 0, i * Math.PI / 6)), mesh(cyl(.031, .031, .11, 14), M.gtrim, 0, .955, -.022), ...gRow(.925, .985, 3, y => mesh(box(.066, .011, .03), M.dark, 0, y, -.022)), gBore(M, .014, 1.012, 0, -.022), gBand(M.gtrim, .03, .005, .38, 0, -.022), gBand(M.gtrim, .028, .005, .57, 0, -.022), mesh(box(.056, .02, .066), M.gtrim, 0, .565, .004),
+    mesh(box(.034, .06, .03), M.dark, .018, .16, -.032), ...gRound(M, .01, .056)(.02, .16, -.034), mesh(cyl(.0085, .0085, .075, 10), M.barrel, .055, .085, -.012, 0, 0, -1.2), mesh(sph(.019, 12), M.gtrim, .092, .07, -.012), mesh(box(.044, .085, .075), M.gun, 0, .18, .075), mesh(box(.05, .09, .01), M.gtrim, 0, .18, .113),
+    mesh(box(.05, .3, .085), M.wood, 0, -.17, .032, .05), mesh(box(.046, .14, .026), M.gun, 0, -.165, -.02), ...gRow(-.21, -.12, 3, y => mesh(box(.05, .006, .026), M.gtrim, 0, y, -.018)), mesh(box(.056, .022, .13), M.gun, 0, -.325, .04), ...gRow(-.015, .09, 5, z => mesh(box(.06, .026, .006), M.dark, 0, -.328, z)), mesh(box(.056, .014, .1), M.gtrim, 0, -.075, .02), ...[-1, 1].map(s => mesh(cyl(.007, .009, .26, 8), M.gun, s * .024, .46, .05)), ...[-1, 1].map(s => mesh(sph(.012, 8), M.gtrim, s * .024, .325, .05)), mesh(cyl(.01, .01, .066, 10), M.gtrim, 0, .59, .045, 0, 0, QUART),
+    ...gRow(.26, .36, 6, y => mesh(box(.066, .006, .044), M.dark, 0, y, .022)), ...gPins(M.gtrim, .068, [.04, .01], [.12, .02, .006], [.235, .02]), gBand(M.gtrim, .014, .004, -.27, 0, .092), ...gTrig(M, .055, .062), ...gGrip(M, .08)),
+  /* the rook's scattergun: two great barrels under a rib, hammers, engraved sides, a shell drum and battlements at the muzzle */
+  4(M) {
+    const p = [mesh(box(.12, .3, .11), M.gun, 0, .13, -.004), mesh(box(.126, .2, .07), M.barrel, 0, .13, .002), mesh(box(.022, .52, .012), M.gun, 0, .47, -.062), mesh(box(.13, .13, .07), M.wood, 0, .44, .02), ...gRow(.392, .488, 5, y => mesh(box(.136, .007, .074), M.dark, 0, y, .02)), mesh(box(.2, .045, .1), M.gtrim, 0, .69, -.03), ...gPins(M.gtrim, .134, [.04, .012, .012], [.13, .002, .02], [.22, .012, .012]), ...gTrig(M, .05, .085, .034), ...gGrip(M, .115, .17)];
+    for (const s of [-1, 1]) { const x = s * .045; p.push(mesh(cyl(.043, .047, .46, 18), M.barrel, x, .5, -.03), gBore(M, .032, .728, x, -.03), gBand(M.gtrim, .046, .006, .34, x, -.03), gBand(M.gtrim, .045, .006, .56, x, -.03), mesh(box(.02, .05, .03), M.gtrim, x, -.02, -.055, .6), mesh(cyl(.014, .014, .02, 10), M.gtrim, x, 0, -.045, 0, 0, QUART)); for (const [a, b] of [[-.08, -.066], [-.03, -.075], [.03, -.075], [.08, -.066]]) if (a * s > 0) p.push(mesh(box(.03, .05, .024), M.gtrim, a, .722, b), mesh(box(.03, .05, .024), M.gtrim, a, .722, .012)); for (let i = 0; i < 3; i++) p.push(mesh(gem(.012), i === 1 ? M.eye : M.gtrim, s * .066, .085 + i * .045, .004)); }
+    p.push(mesh(cyl(.118, .118, .1, 24), M.cloth, 0, .2, .15, 0, 0, QUART), mesh(cyl(.126, .126, .02, 24), M.gun, -.045, .2, .15, 0, 0, QUART), mesh(cyl(.126, .126, .02, 24), M.gun, .045, .2, .15, 0, 0, QUART), mesh(cyl(.04, .04, .13, 14), M.gtrim, 0, .2, .15, 0, 0, QUART)); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; p.push(mesh(cyl(.017, .017, .122, 10), M.gtrim, 0, .2 + Math.cos(a) * .082, .15 + Math.sin(a) * .082, 0, 0, QUART)); } return gun(.74, ...p);
   },
-  6(M) { // twin gold barrels, wider and longer than anything else on the board
-    const p = [mesh(box(.2, .32, .17), M.gtrim, 0, .13, 0), mesh(box(.212, .07, .182), M.gun, 0, .2, 0), mesh(cyl(.1, .1, .24, 20), M.cloth, 0, .1, .15, 0, 0, Math.PI / 2), mesh(cyl(.05, .05, .26, 12), M.gtrim, 0, .1, .15, 0, 0, Math.PI / 2), mesh(box(.3, .06, .15), M.gun, 0, .62, -.02), grip(M, .12, .2)];
-    for (const x of [-.075, .075]) p.push(mesh(cyl(.052, .062, .72, 8), M.gtrim, x, .64, -.02), mesh(cyl(.072, .06, .1, 14), M.barrel, x, 1.02, -.02), mesh(tor(.062, .014), M.barrel, x, .42, -.02, Math.PI / 2), mesh(sph(.036, 10), M.eye, x, 1.05, -.02));
+  /* the queen's spinning gun: six barrels round a light, a crown at the front, jewels, and a belt of cartridges */
+  5(M) {
+    const p = [mesh(cyl(.108, .1, .27, 24), M.gtrim, 0, .1, 0), mesh(cyl(.075, .1, .04, 24), M.gun, 0, -.055, 0), mesh(sph(.036, 14), M.glow, 0, -.075, 0), mesh(cyl(.122, .122, .035, 28), M.cloth, 0, .262, 0), mesh(cyl(.034, .034, .56, 12), M.glow, 0, .5, 0), mesh(cyl(.11, .11, .022, 26), M.gun, 0, .44, 0), mesh(cyl(.116, .116, .04, 26), M.gtrim, 0, .73, 0), mesh(cyl(.03, .03, .05, 12), M.gtrim, 0, .75, 0), gBand(M.gun, .108, .008, .19), gBand(M.gun, .106, .008, .02), gBand(M.gtrim, .124, .008, .285), mesh(box(.056, .05, .1), M.gun, 0, .3, .13), mesh(cyl(.016, .016, .11, 12), M.wood, 0, .3, .185, 0, 0, QUART), ...gTrig(M, .055, .125, .026), ...gGrip(M, .14)];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, s = Math.sin(a), c = Math.cos(a); p.push(mesh(cyl(.024, .026, .54, 12), M.barrel, s * .077, .52, c * .077), gBore(M, .015, .792, s * .077, c * .077), gBand(M.gtrim, .027, .005, .775, s * .077, c * .077)); }
+    for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * 6.283, s = Math.sin(a), c = Math.cos(a); if (i % 2) p.push(mesh(cone(.014, .05, 6), M.gtrim, s * .108, .77, c * .108), mesh(sph(.0085, 8), M.eye, s * .108, .8, c * .108)); p.push(mesh(cyl(.008, .008, .05, 8), M.gun, s * .102, .73, c * .102), mesh(box(.012, .1, .012), M.dark, s * .104, .105, c * .104, 0, a)); }
+    for (let i = 0; i < 7; i++) { const a = i / 6 * 1.7 - .2; p.push(mesh(cyl(.012, .012, .085, 8), M.barrel, -.11 - Math.sin(a) * .05, .125, .02 + i * .026), mesh(cone(.012, .03, 8), M.gtrim, -.11 - Math.sin(a) * .05, .182, .02 + i * .026)); }
+    return gun(.82, ...p);
+  },
+  /* the king's: twin eight-sided barrels in gold with crowned mouths, a red drum, a jewelled breech */
+  6(M) {
+    const p = [mesh(box(.19, .3, .15), M.gtrim, 0, .13, 0), mesh(box(.202, .06, .164), M.gun, 0, .21, 0), mesh(box(.202, .03, .164), M.gun, 0, .03, 0), mesh(box(.13, .05, .11), M.gun, 0, -.035, 0), ...gRow(-.05, -.02, 3, y => mesh(box(.136, .006, .116), M.dark, 0, y, 0)), mesh(cyl(.098, .098, .2, 28), M.cloth, 0, .1, .15, 0, 0, QUART), mesh(cyl(.045, .045, .27, 14), M.gtrim, 0, .1, .15, 0, 0, QUART), mesh(box(.29, .05, .14), M.gun, 0, .62, -.02), mesh(box(.05, .36, .02), M.gun, 0, .46, -.03), mesh(gem(.026), M.eye, 0, .62, -.084), ...gTrig(M, .0, .1, .032), ...gGrip(M, .13, .2)];
+    for (const s of [-1, 1]) {
+      const x = s * .075; p.push(mesh(cyl(.05, .06, .7, 8), M.gtrim, x, .64, -.02), mesh(cyl(.072, .054, .09, 18), M.barrel, x, 1.0, -.02), gBore(M, .046, 1.046, x, -.02), mesh(sph(.03, 12), M.eye, x, 1.03, -.02), mesh(cyl(.106, .106, .024, 28), M.gtrim, s * .1, .1, .15, 0, 0, QUART), mesh(gem(.03), M.eye, s * .142, .1, .15)); for (const y of [.36, .43, .72, .79]) p.push(gBand(M.barrel, y < .5 ? .062 : .057, .008, y, x, -.02));
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; p.push(mesh(cone(.012, .045, 5), M.gtrim, x + Math.sin(a) * .068, 1.055, -.02 + Math.cos(a) * .068), mesh(cyl(.009, .009, .2, 8), M.barrel, 0, .1 + Math.cos(a) * .099, .15 + Math.sin(a) * .099, 0, 0, QUART)); } for (let i = 0; i < 5; i++) p.push(mesh(box(.006, .024, .05), M.dark, s * .121 - s * .008, .5 + i * .036, -.02));
+      p.push(mesh(gem(.022), M.eye, s * .101, .125, -.03), mesh(cyl(.013, .013, .014, 10), M.barrel, s * .097, .255, -.05, 0, 0, QUART), mesh(cyl(.013, .013, .014, 10), M.barrel, s * .097, .255, .05, 0, 0, QUART), mesh(sph(.02, 10), M.gtrim, s * .15, .62, -.02), mesh(cone(.018, .05, 6), M.gtrim, s * .1, .67, -.075, -.3));
+    }
     return gun(1.1, ...p);
   }
 };
@@ -114,7 +165,7 @@ function buildFigure(type, team, lv = TROOPS[team]?.[type] || 1) {
   const add = (...m) => body.add(...m), top = (...m) => head.add(...m);
   add(mesh(lathe('p' + type, PROFILE[type]), M.body), mesh(tor(.335, .014), M.trim, 0, .112, 0, Math.PI / 2));
   if (type === 1) {
-    top(mesh(sph(.19, 28), M.body, 0, .82), mesh(lathe('kettle', [[.27, .84], [.275, .855], [.2, .885], [.18, .94], [.12, 1.0], [.03, 1.025], [0, 1.045]]), M.trim)); face(head, M, .8, .14);
+    top(mesh(sph(.19, 24), M.body, 0, .82), mesh(lathe('kettle', [[.27, .84], [.275, .855], [.2, .885], [.18, .94], [.12, 1.0], [.03, 1.025], [0, 1.045]]), M.trim)); face(head, M, .8, .14);
   } else if (type === 2) {
     const h = extrude('horse', () => {
       const s = new THREE.Shape(); s.moveTo(-.2, .3);

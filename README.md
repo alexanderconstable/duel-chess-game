@@ -30,8 +30,8 @@ On your own computer (localhost) online play only links tabs of the same browser
 
 ## What's in it
 
-- A campaign of 500 levels: four seasons, then hell, with a shop round between levels
-- An upgrade tree for each kind of piece, with abilities, and scopes to buy with gold
+- A campaign of 500 levels: four seasons, then hell, with a shop round between levels and goals of their own, such as holding a flag square
+- An upgrade tree for each kind of piece, with abilities, and scopes to buy with gold, from 1.5x dots to an 8x sniper scope
 - Ascension: start the campaign over for crowns, and spend them on blessings that last for good
 - Quick games against five computer levels, or two players on one keyboard
 - Ranked games and premoves
@@ -40,7 +40,7 @@ On your own computer (localhost) online play only links tabs of the same browser
 - Leaning, to peek and shoot round the edge of cover
 - Controls you can change, with leaning and the scope each set to hold or toggle
 - Hall hazards: chandeliers to shoot down, trapdoors, and fire that spreads
-- A second weapon for every piece, with its own upgrade tree and abilities
+- A second weapon for every piece, with its own upgrade tree and abilities, to look through and try before you buy
 - Boss kings with moves of their own on every tenth level
 - A daily challenge with streaks, and boss kings to fight one on one
 - Endless runs: fight after fight, with a gift after each win

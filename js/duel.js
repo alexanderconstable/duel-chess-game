@@ -1,13 +1,14 @@
 /* Duel rules: one gun per piece, the hall's cover, the fight simulation and the fighter AI. No rendering here, so it can be run headless for balancing.
    Fighters aim for themselves: a shot leaves from the eyes and goes exactly where they look, give or take the gun's spread. */
 const LOADOUT = {
-  1: { name: 'Pawn', note: 'The weakest gun on the board, but the smallest target. Stay behind cover and pick your moment.', hp: 99, spd: 8, rad: .6, scale: 1.65, tall: 1.68, gun: { name: 'Pocket pistol', dmg: 14, rate: 2.6, n: 1, spread: .014, speed: 62, size: .1 } },
-  2: { name: 'Knight', note: 'The fastest runner. Sprays light bullets while circling.', hp: 120, spd: 10, rad: .7, scale: 1.8, tall: 2.16, gun: { name: 'Submachine gun', dmg: 6.2, rate: 8, n: 1, spread: .03, speed: 64, size: .1 } },
-  3: { name: 'Bishop', note: 'A sniper. Every shot hurts, even across the hall, so give it a good scope.', hp: 98, spd: 8, rad: .6, scale: 1.6, tall: 2.18, gun: { name: 'Marksman rifle', dmg: 30, rate: 1.1, n: 1, spread: .02, speed: 140, size: .12 } },
-  4: { name: 'Rook', note: 'A walking tower. Deadly up close, where every pellet lands.', hp: 172, spd: 7.6, rad: .95, scale: 2.2, tall: 2.33, gun: { name: 'Drum shotgun', dmg: 5.5, rate: 1.9, n: 8, spread: .075, speed: 58, size: .1 } },
-  5: { name: 'Queen', note: 'Second only to the King. A constant stream of plasma.', hp: 172, spd: 9.2, rad: .65, scale: 1.55, tall: 2.4, gun: { name: 'Plasma minigun', dmg: 6.4, rate: 11, n: 1, spread: .024, speed: 68, size: .16 } },
-  6: { name: 'King', note: 'The strongest fighter on the board, and stronger still for every piece standing with it. But lose this one and you lose the game.', hp: 212, spd: 8.8, rad: .7, scale: 1.7, tall: 3.09, gun: { name: 'Royal autocannon', dmg: 8, rate: 3.6, n: 2, spread: .017, speed: 80, size: .18 } }
+  1: { name: 'Pawn', note: 'The weakest gun on the board, but the smallest target. Stay behind cover and pick your moment.', hp: 99, spd: 8, rad: .6, scale: 1.65, tall: 1.68, gun: { name: 'Pocket pistol', dmg: 12.7, rate: 2.6, n: 1, spread: .014, speed: 62, size: .1 } },
+  2: { name: 'Knight', note: 'The fastest runner. Sprays light bullets while circling.', hp: 124, spd: 10, rad: .7, scale: 1.8, tall: 2.16, gun: { name: 'Submachine gun', dmg: 6.2, rate: 8, n: 1, spread: .03, speed: 64, size: .1 } },
+  3: { name: 'Bishop', note: 'A sniper. Every shot hurts, even across the hall, so give it a good scope.', hp: 98, spd: 8, rad: .6, scale: 1.6, tall: 2.18, gun: { name: 'Marksman rifle', dmg: 31, rate: 1.1, n: 1, spread: .02, speed: 140, size: .12 } },
+  4: { name: 'Rook', note: 'A walking tower. Deadly up close, where every pellet lands.', hp: 172, spd: 7.6, rad: .95, scale: 2.2, tall: 2.33, gun: { name: 'Drum shotgun', dmg: 5.25, rate: 1.9, n: 8, spread: .075, speed: 58, size: .1 } },
+  5: { name: 'Queen', note: 'Second only to the King. A constant stream of plasma.', hp: 188, spd: 9.2, rad: .65, scale: 1.55, tall: 2.4, gun: { name: 'Plasma minigun', dmg: 6.4, rate: 11, n: 1, spread: .024, speed: 68, size: .16 } },
+  6: { name: 'King', note: 'The strongest fighter on the board, and stronger still for every piece standing with it. But lose this one and you lose the game.', hp: 242, spd: 8.8, rad: .7, scale: 1.7, tall: 3.09, gun: { name: 'Royal autocannon', dmg: 8, rate: 3.6, n: 2, spread: .017, speed: 80, size: .18 } }
 };
+const PACE = .78; for (const t in LOADOUT) LOADOUT[t].spd *= PACE; // how fast everyone runs, helpers included: one number for all, so the quick stay quicker than the slow
 const dps = g => g.dmg * g.n * g.rate, EYE = .8, HEAD = .72, HEADSHOT = 1.5; // eye height and where the head starts, as shares of a fighter's height
 /* Troop levels: each level adds health and damage, every tenth an ability from skills.js. */
 /* A troop has four levels of its own: w weapon, h health, a armor, s ability. A plain number means all four are the same. Its overall level is their average. */
@@ -24,16 +25,16 @@ const troop = (t, lv = 1, court = 0) => {
 };
 /* Chance that the row piece beats the column piece when both are equally skilled and the same level, measured over simulated duels. */
 const ODDS = [[],
-  [0, .50, .28, .16, .05, .01, .01],
-  [0, .72, .50, .18, .13, .01, .01],
-  [0, .84, .82, .50, .39, .19, .05],
-  [0, .95, .87, .61, .50, .19, .13],
-  [0, .99, .99, .81, .81, .50, .24],
-  [0, .99, .99, .95, .87, .76, .50]];
+  [0, .50, .32, .20, .07, .01, .01],
+  [0, .68, .50, .18, .09, .01, .01],
+  [0, .80, .82, .50, .38, .20, .08],
+  [0, .93, .91, .62, .50, .22, .12],
+  [0, .99, .99, .80, .78, .50, .25],
+  [0, .99, .99, .92, .88, .75, .50]];
 const LVEDGE = .075; // how far one troop level shifts the odds (log-odds). What a king's court is worth is in chess.js, which counts the pieces
 const levelOdds = (a, d, la = 1, ld = 1) => { la = levelOf(la); ld = levelOf(ld); const p = Math.max(.01, Math.min(.99, ODDS[a][d])); return la === ld ? ODDS[a][d] : 1 / (1 + (1 - p) / p * Math.exp(-LVEDGE * (la - ld))); };
 
-const ROOM = 39, SPAWN = 33, NEAR = 18, DUEL_TIME = 90, DASH_CD = 1.8, DASH_LEN = .22; // half size of the walkable floor
+const ROOM = 39, SPAWN = 33, NEAR = 18, DUEL_TIME = 90, DASH_CD = 1.8, DASH_LEN = .22, VEIL = .75; // half size of the walkable floor. VEIL: how long the queen is unseen after a blink; shooting does not end it
 const STEP = .55, GRAV = 26, CLIMB = 5, LEAPV = 12, HIGH = .15; // the highest step a fighter walks up, falling, climbing, the knight's jump, and the extra damage from above
 /* Leaning: the head and shoulders go out sideways while the base stays put. f.lean runs from -1 (left) to 1 (right), and f.lx, f.lz is how far the eyes have moved.
    Shots leave from the moved eyes, and bullets hit the body where it leans to. leanAt: how much of that a point at some height moves, as a share of the body's height. */
@@ -134,7 +135,7 @@ class Duel {
   /* o: {lv: [attacker level, defender level], court: [pieces standing with each, for kings], map} */
   constructor(attacker, defender, o = {}) {
     this.mod = o.mod || ''; this.map = this.mod === 'open' ? PLAYMAPS : (o.map || 0) % MAPS.length; this.cover = MAPS[this.map].map((c, n) => ({ ...c, n, hp: TOUGH[c.kind] || 0, max: TOUGH[c.kind] || 0 })); this.gone = []; this.nk = this.map; // this fight's own copy: powers add walls to it and shots break it
-    const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false, lean: 0, lx: 0, lz: 0 }; };
+    const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, veil: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false, lean: 0, lx: 0, lz: 0 }; };
     this.f = [mk(attacker, 0), mk(defender, 1)]; this.t = 0; this.shots = []; this.ev = []; this.over = false; this.winner = -1; this.id = 0; this.bombs = []; this.strikes = []; this.guards = []; this.armHall(o.haz !== false); this.setBoss(o.boss); if (o.hp) this.f.forEach((f, i) => f.hp = Math.max(1, f.max * (o.hp[i] ?? 1)));
   }
   step(dt, inputs) {
@@ -195,7 +196,7 @@ class Duel {
       if (inp.a !== undefined) { f.a = inp.a; f.p = Math.max(-1.3, Math.min(1.3, inp.p || 0)); } this.tilt(f, f.mode === 'idle' && !f.climb ? Math.max(-1, Math.min(1, inp.lean || 0)) : 0, dt);
       f.firing = !!inp.fire; if (ab.ramp) f.heat = Math.max(0, Math.min(1, f.heat + (f.firing ? dt / 3 : -dt)));
       if (inp.fire && f.cool <= 0 && f.mode === 'idle') {
-        f.cool = 1 / (g.rate * (1 + (B ? B.rate : 0))); f.kick = 1; f.count++; if (f.cloak > 0) { f.cloak = 0; f.boost = 1; f.boostBy = 1; } const big = ab.nth && f.count % ab.nth === 0, sp = g.spread * (f.scope ? (g.n > 2 ? .7 : .3) : 1), y = f.y + f.s.tall * EYE;
+        f.cool = 1 / (g.rate * (1 + (B ? B.rate : 0))); f.kick = 1; f.count++; if (f.cloak > 0 && !f.veil) { f.cloak = 0; f.boost = 1; f.boostBy = 1; } const big = ab.nth && f.count % ab.nth === 0, sp = g.spread * (f.scope ? (g.n > 2 ? .7 : .3) : 1), y = f.y + f.s.tall * EYE;
         for (let n = 0; n < g.n; n++) { const r = () => (Math.random() + Math.random() - 1) * sp, a = f.a + r() / Math.max(.3, Math.cos(f.p)), p = f.p + r(), c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: f.x + f.lx, y, z: f.z + f.lz, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home: g.home, m: big ? 3 : 1, b: ab.bounce || 0, pi: ab.pierce || 0 }); }
         this.ev.push({ k: 'shot', i: f.i });
       }
@@ -254,7 +255,7 @@ class Duel {
   charge(f, by, n) { f.s.act.forEach((a, i) => { if (a && a.by === by) f.acd[i] = Math.max(0, f.acd[i] - n * (by === 'near' ? 2.8 : a.cd / (.14 + a.cd * .014)) * (this.mod === 'charge' ? 2 : 1)); }); }
   chill(f, by, time) { if (f.slowT <= 0 || by >= f.slow) { f.slow = by; f.slowT = Math.max(f.slowT, time); } }
   status(f, dt) {
-    for (const k of ['cloak', 'slowT', 'mark', 'chase', 'boost']) f[k] = Math.max(0, f[k] - dt); const o = this.f[1 - f.i]; if (!this.over && Math.hypot(o.x - f.x, o.z - f.z) < NEAR) this.charge(f, 'near', dt); f.calm += dt;
+    for (const k of ['cloak', 'veil', 'slowT', 'mark', 'chase', 'boost']) f[k] = Math.max(0, f[k] - dt); const o = this.f[1 - f.i]; if (!this.over && Math.hypot(o.x - f.x, o.z - f.z) < NEAR) this.charge(f, 'near', dt); f.calm += dt;
     if (f.shieldT > 0 && (f.shieldT -= dt) <= 0) f.shield = 0; if (f.buff && (f.buffT -= dt) <= 0) f.buff = null; if (this.over) return;
     if (f.s.ab.regen && f.calm > 4) f.hp = Math.min(f.max, f.hp + f.s.ab.regen * f.max * dt);
     if (f.burn > 0) { f.burn -= dt; f.burnN -= dt; if (f.burnN <= 0) { f.burnN = .5; this.harm(f, f.burnD * .5, 1 - f.i, { x: f.x, y: f.y + f.s.tall * .5, z: f.z, raw: true, quiet: true, fire: true }); } }
@@ -297,12 +298,12 @@ class Duel {
     else if (a.k === 'guard') { // one rook at a time: a new call replaces the old one
       let x = f.x + c * 2.2, z = f.z - s * 2.2; if (this.blocked(x, z, .85, f.y)) { x = f.x - c * 2.2; z = f.z + s * 2.2; } if (this.blocked(x, z, .85, f.y)) { x = f.x; z = f.z; } this.guards = this.guards.filter(g => g.o !== f.i || g.kind === 1);
       this.guards.push(this.helper(f, 4, x, z, { time: a.time, hp: a.hp * dm, dmg: a.dmg * dm })); }
-    else if (a.k === 'blink') { const l = Math.hypot(inp.mx, inp.mz), ux = l > .2 ? inp.mx / l : s, uz = l > .2 ? inp.mz / l : c, bad = d => { const x = f.x + ux * d, z = f.z + uz * d, y = this.top(x, z); return y > f.y + 3.2 || this.blocked(x, z, f.s.rad, y); }; let d = a.dist; while (d > 1 && bad(d)) d -= .5; if (d <= 1) return false; f.x += ux * d; f.z += uz * d; f.y = this.top(f.x, f.z); f.vy = 0; f.inv = .15; f.boost = 2; f.boostBy = a.more; e = { ...e, tx: f.x, ty: f.y, tz: f.z }; }
-    f.acd[i] = a.cd; if (f.cloak > 0 && a.k !== 'cloak' && a.k !== 'heal') f.cloak = 0; this.ev.push(e); return true;
+    else if (a.k === 'blink') { const l = Math.hypot(inp.mx, inp.mz), ux = l > .2 ? inp.mx / l : s, uz = l > .2 ? inp.mz / l : c, bad = d => { const x = f.x + ux * d, z = f.z + uz * d, y = this.top(x, z); return y > f.y + 3.2 || this.blocked(x, z, f.s.rad, y); }; let d = a.dist; while (d > 1 && bad(d)) d -= .5; if (d <= 1) return false; f.x += ux * d; f.z += uz * d; f.y = this.top(f.x, f.z); f.vy = 0; f.inv = .15; f.boost = 2; f.boostBy = a.more; f.cloak = f.veil = VEIL; e = { ...e, tx: f.x, ty: f.y, tz: f.z }; }
+    f.acd[i] = a.cd; if (f.cloak > 0 && !f.veil && a.k !== 'cloak' && a.k !== 'heal') f.cloak = 0; this.ev.push(e); return true;
   }
   orb(f, a, p, g, home) { const c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: f.x, y: f.y + f.s.tall * .6, z: f.z, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home, orb: true }); }
   /* A summoned piece: the king's rook (4), or one of a boss's pawns (1). */
-  helper(f, kind, x, z, q) { return { id: ++this.id, o: f.i, kind, x, y: f.y, z, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: f.a, p: 0, t: q.time, cool: kind === 1 ? 1.2 : .6, hp: q.hp, max: q.hp, dmg: q.dmg, kick: 0, hurt: 0, s: kind === 1 ? { rad: .6, tall: 1.5, spd: 8.6 } : { rad: .85, tall: 2.12, spd: 8 }, F: new Int16Array(NN * NN), path: 0, side: Math.random() < .5 ? -1 : 1, see: false }; }
+  helper(f, kind, x, z, q) { return { id: ++this.id, o: f.i, kind, x, y: f.y, z, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: f.a, p: 0, t: q.time, cool: kind === 1 ? 1.2 : .6, hp: q.hp, max: q.hp, dmg: q.dmg, kick: 0, hurt: 0, s: kind === 1 ? { rad: .6, tall: 1.5, spd: 8.6 * PACE } : { rad: .85, tall: 2.12, spd: 8 * PACE }, F: new Int16Array(NN * NN), path: 0, side: Math.random() < .5 ? -1 : 1, see: false }; }
   /* The king's rook: finds its way to the enemy, circles close by and fires a shotgun. It can be shot down. */
   rook(g, dt) {
     g.t -= dt; g.cool -= dt; g.path -= dt; g.hurt = Math.max(0, g.hurt - dt); g.kick *= Math.exp(-10 * dt); const o = this.f[1 - g.o], y = g.y + g.s.tall * .72, dx = o.x - g.x, dz = o.z - g.z, d = Math.hypot(dx, dz) || .1, hunt = !this.over && !o.cloak && o.mode !== 'dead';
