@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel chess</title>
+<meta name="claude:search" content="A 3D chess game where every capture becomes a first-person gunfight with aiming, scopes and cover in a great hall, and the winner keeps the square. Build your own army through a 500-level campaign of four seasons and hell, where goals, enemy armies, blocked squares, weather and fight twists change from level to level, with a shop round between levels to buy pieces or level them up, climb eight ranks from Copper to Champion in rated online games with a leaderboard, or play the computer, a friend on the same keyboard or a friend online. Finished games can be reviewed move by move, and gems buy skins for pieces, guns, bullets and hats. Similar to Battle Chess or Archon.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Lilita+One&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skin.css">
+</head>
+<body data-view="menu">
+<canvas id="scene" tabindex="0" aria-label="Chess board. Arrow keys move the cursor, Enter selects."></canvas>
+<p id="load">Setting up the board…</p>
+
+<main id="menu" class="panel">
+  <div class="ribbon"><h1>Duel chess</h1></div>
+  <div class="body">
+    <p class="lead">Every capture is a fight. The winner keeps the square.</p>
+    <button type="button" id="resume" class="big gold" data-medal="play" hidden><b>Continue</b><small></small></button>
+    <button type="button" id="tomap" class="big green" data-medal="flag"><b>Campaign</b><small></small></button>
+    <button type="button" id="torank" class="big red" data-medal="trophy"><b>Ranked</b><small></small><span></span></button>
+    <button type="button" id="totrials" class="big orange" data-medal="clock"><b>Challenges</b><small></small></button>
+    <div class="halves"><button type="button" id="toquick" class="big blue" data-medal="sky"><b>Quick game</b></button><button type="button" id="toonline" class="big purple" data-medal="friends"><b>Play a friend</b></button></div>
+    <div class="row"><button type="button" id="toarm" data-art="shield">Troops <i class="coin"></i><span id="menugold"></span></button><button type="button" id="toshop" data-art="bag">Shop <i class="gem"></i><span id="menucoins"></span></button></div>
+    <div class="row duo"><button type="button" id="toawards" data-art="trophy"><b>Achievements</b><small></small></button><button type="button" id="toascend" data-art="crown"><b>Ascension</b><small></small></button></div>
+    <div class="row small"><button type="button" id="tohelp" data-art="book">How to play</button><button type="button" id="totut" data-art="cap">Tutorial</button><button type="button" id="toaccount" data-art="friends">Account</button></div>
+  </div>
+</main>
+
+<section id="quick" class="panel side" hidden>
+  <div class="ribbon"><h2>Quick game</h2></div><div class="body">
+  <form id="setup"></form>
+  <p id="leveltext"></p>
+  <div class="row"><button type="button" id="play" class="main">Start game</button><button type="button" id="quickback" class="blue">Back</button></div></div>
+</section>
+
+<section id="camp" class="panel side" hidden>
+  <div class="ribbon"><h2>Shop round</h2></div><div class="body">
+  <header><p id="campnext"></p><p class="purse"><i class="coin"></i><span id="campgold"></span></p></header>
+  <div id="campaim" class="brief"></div>
+  <ul id="camprows"></ul>
+  <p id="campsay" role="status">Buy more pieces, or make the ones you have stronger. A level counts for every piece of its kind.</p>
+  <p id="campsize"></p>
+  <div class="row"><button type="button" id="campsell" class="red" disabled>Dismiss</button><button type="button" id="camptidy">Tidy up</button></div>
+  <div class="row walk"><button type="button" id="campplay" class="main">Play</button><button type="button" id="campmap" class="blue">Map</button></div></div>
+</section>
+
+<section id="map" class="panel side" hidden>
+  <div class="ribbon"><h2></h2></div><div class="body">
+  <div id="mapseasons" role="group" aria-label="Season"></div>
+  <header><p id="mapworld"></p><p class="purse"><i class="star"></i><span id="mapstars"></span> <i class="coin"></i><span id="mapcoins"></span></p></header>
+  <div id="mapaim" class="brief"></div>
+  <p id="mapfoe"></p>
+  <ul id="mapgoals"></ul>
+  <p id="mappay"></p>
+  <div class="row walk"><button type="button" id="mapprev" aria-label="Previous level">◀&#xFE0E;</button><button type="button" id="mapplay" class="main">Play</button><button type="button" id="mapnext" aria-label="Next level">▶&#xFE0E;</button></div>
+  <div class="row"><button type="button" id="mapagain" hidden>Start over</button><button type="button" id="maptroops">Shop round</button><button type="button" id="mapback" class="blue">Menu</button></div></div>
+</section>
+
+<section id="awards" class="panel side" hidden>
+  <div class="ribbon"><h2>Achievements</h2></div><div class="body">
+  <p id="awardsum"></p>
+  <div id="awardtabs" role="tablist" aria-label="Tiers"></div>
+  <div id="awardlist"></div>
+  <div class="row"><button type="button" id="awardback" class="blue">Back to menu</button></div></div>
+</section>
+
+<section id="trials" class="panel side" hidden>
+  <div class="ribbon"><h2>Challenges</h2></div><div class="body">
+  <div id="trialtabs" role="tablist" aria-label="Challenges"><button type="button" role="tab" data-k="daily" data-art="clock">Daily</button><button type="button" role="tab" data-k="endless" data-art="ramp">Endless</button><button type="button" role="tab" data-k="boss" data-art="crown">Bosses</button></div>
+  <div id="trialbox"></div>
+  <div class="row"><button type="button" id="trialback" class="blue">Back to menu</button></div></div>
+</section>
+
+<section id="ascend" class="panel side" hidden>
+  <div class="ribbon"><h2>Ascension</h2></div><div class="body">
+  <div id="ascme"></div>
+  <p id="ascsay"></p>
+  <div id="ascbar" class="to"><i></i></div>
+  <button type="button" id="ascgo" class="main"></button>
+  <h3>Blessings</h3>
+  <p id="ascnote" role="status">Bought with crowns, and kept for good. They count in the campaign only.</p>
+  <ul id="blesslist"></ul>
+  <div class="row"><button type="button" id="ascback" class="blue">Back to menu</button></div></div>
+</section>
+
+<section id="account" class="panel side" hidden>
+  <div class="ribbon"><h2>Account</h2></div><div class="body">
+  <div id="accme"></div>
+  <p id="accsave"></p>
+  <div class="row"><button type="button" id="accnow" class="main" hidden>Save now</button><button type="button" id="accpick" class="main" hidden>Pick a save</button><button type="button" id="accgo" class="main" hidden>Open the version with sign-in</button></div>
+  <h3>Move your progress</h3>
+  <p class="hint">A save code carries everything you have to another copy of the game.</p>
+  <button type="button" id="codeout">Copy my save code</button>
+  <div id="codebox" hidden><textarea readonly rows="3" aria-label="Your save code"></textarea></div>
+  <form id="codein"><label class="field">Load a save code<input autocomplete="off" spellcheck="false" placeholder="DUEL1…"></label><button>Load</button></form>
+  <h3>Start over</h3>
+  <div class="row"><button type="button" id="accreset" class="red">Reset my save</button><button type="button" id="accundo" hidden>Bring back old save</button></div>
+  <p id="accsay" role="status"></p>
+  <div class="row"><button type="button" id="accback" class="blue">Back to menu</button></div></div>
+</section>
+
+<section id="rank" class="panel side" hidden>
+  <div class="ribbon"><h2>Ranked</h2></div><div class="body">
+  <div id="rankme"></div>
+  <p id="ranksay" role="status"></p>
+  <div id="rankmain">
+    <label class="field">Your name<input id="rnick" maxlength="18" autocomplete="off" placeholder="Player"></label>
+    <div class="row"><button type="button" id="rankfind" class="main">Find a match</button><button type="button" id="rankbot">Play a computer rival</button><button type="button" id="rankrejoin" hidden>Rejoin last game</button></div>
+  </div>
+  <div id="rankwait" hidden><p id="rankwaiting"></p><div class="row"><button type="button" id="rankbot2">Play a computer rival</button><button type="button" id="rankstop" class="red">Stop looking</button></div></div>
+  <h3>Leaderboard</h3>
+  <ol id="ladder"></ol>
+  <h3>Ranks</h3>
+  <div id="ranks"></div>
+  <div class="row"><button type="button" id="rankback" class="blue">Back to menu</button></div></div>
+</section>
+
+<div id="hud">
+  <header id="plate1" class="plate"></header>
+  <div id="mission" hidden></div>
+  <div id="status" role="status"></div>
+  <p id="news" role="status" hidden></p>
+  <footer id="plate0" class="plate"></footer>
+  <aside id="log"><h2>Moves</h2><ol></ol></aside>
+  <nav id="tools"></nav>
+  <aside id="card" hidden></aside>
+</div>
+
+<div id="duel" hidden>
+  <div id="bar0" class="bar"><div><h3></h3><p></p><output></output></div><div class="hp"></div></div>
+  <div id="clock"></div>
+  <div id="bar1" class="bar"><div><h3></h3><p></p><output></output></div><div class="hp"></div></div>
+  <div id="vs" hidden></div>
+  <div id="call" aria-live="polite"></div>
+  <div class="eye off" hidden><div class="ouch"></div><div class="glass"></div><div class="sight"><i></i><i></i><i></i><i></i><b></b></div><div class="hitm"></div><div class="from"></div><div class="seek"></div></div>
+  <div class="eye off" hidden><div class="ouch"></div><div class="glass"></div><div class="sight"><i></i><i></i><i></i><i></i><b></b></div><div class="hitm"></div><div class="from"></div><div class="seek"></div></div>
+  <div id="pops"></div>
+  <div id="warn" role="status" hidden></div>
+  <div id="replay" hidden><b>Kill replay</b><span>Click to skip</span></div>
+  <p id="grab" hidden>Click to aim with the mouse</p>
+  <div id="feed" aria-live="polite"></div>
+  <p id="high" hidden>High ground: 15% more damage</p>
+  <div id="powers"><button type="button" data-a="use1"><i></i><span class="ico"></span><kbd>E</kbd><b></b></button><button type="button" data-a="use2"><i></i><span class="ico"></span><kbd>R</kbd><b></b></button><button type="button" data-a="use3"><i></i><span class="ico"></span><kbd>X</kbd><b></b></button></div>
+  <div id="stick"><i></i></div>
+  <div id="pad"><button type="button" id="act-fire" data-a="fire"><span class="ai" data-art="bullet"></span><b>Shoot</b><kbd>Left click</kbd></button><button type="button" id="act-scope" data-a="scope"><span class="ai" data-art="far"></span><b>Scope</b><kbd>Right click</kbd></button><button type="button" id="act-dash" data-a="dash"><i></i><span class="ai" data-art="dash"></span><b>Dash</b><kbd>Space</kbd></button></div>
+  <div id="keys2" hidden>
+    <p><b>Ivory</b> WASD to move, F shoot, G dash</p>
+    <p><b>Ebony</b> Arrows to move, K shoot, L dash</p>
+  </div>
+  <button type="button" id="watch" hidden><span id="fast">Speed up</span></button>
+  <button type="button" id="pause" aria-label="Pause">Pause</button>
+</div>
+
+<section id="arm" hidden>
+  <div class="ribbon"><h2></h2></div>
+  <div id="armtabs" role="group" aria-label="Piece"></div>
+  <div id="armside">
+    <p class="purse"><i class="coin"></i><span id="armcoins"></span></p>
+    <p id="armlv"></p>
+    <div id="armguns" role="group" aria-label="Weapon"></div>
+    <p id="armgear"></p>
+    <div id="armcard" aria-live="polite"></div>
+    <p id="armsay" role="status"></p>
+    <div class="row"><button type="button" id="armtry">Practice fight</button><button type="button" id="armfire">Test fire</button></div>
+    <button type="button" id="armreset">Reset</button><button type="button" id="armback">Done</button>
+  </div>
+  <div id="armbox"><div id="armtree" role="group" aria-label="Upgrade tree"></div></div>
+  <button type="button" id="armbuy">Upgrade!</button>
+</section>
+
+<section id="shop" class="panel" hidden>
+  <div class="ribbon"><h2>Shop</h2></div><p class="purse"><i class="gem"></i><span id="coins"></span></p><div class="body">
+  <div id="shoptabs" role="group" aria-label="Kind of look"></div>
+  <div id="shopwho" role="group" aria-label="Piece"></div>
+  <div id="shopitems"></div>
+  <div id="shoplv" role="group" aria-label="Level to show"></div>
+  <p id="shopnote" role="status"></p>
+  <div class="row"><button type="button" id="shopbuy" class="main"></button><button type="button" id="shoptry">Test fire</button></div>
+  <div class="row"><button type="button" id="shopteam">Other side</button><button type="button" id="shopback" class="blue">Done</button></div></div>
+</section>
+
+<section id="review" class="panel" hidden>
+  <div class="ribbon"><h2>Game review</h2></div><div class="body">
+  <p id="revprog" role="status"></p>
+  <div id="revacc"><div id="revacc0"></div><div id="revacc1"></div></div>
+  <p class="cap">Ivory's winning chances</p>
+  <div id="revbox"><div id="revchart"></div><span id="revtip" hidden></span></div>
+  <div id="revtext" aria-live="polite"></div>
+  <ol id="revlist"></ol>
+  <div class="steps"><button type="button" id="rev0" aria-label="First move">⏮&#xFE0E;</button><button type="button" id="revprev" aria-label="Previous move">◀&#xFE0E;</button><button type="button" id="revplay">Play</button><button type="button" id="revnext" aria-label="Next move">▶&#xFE0E;</button><button type="button" id="rev1" aria-label="Last move">⏭&#xFE0E;</button></div>
+  <div class="row"><button type="button" id="revback" class="blue">Done</button></div></div>
+</section>
+
+<section id="online" class="panel" hidden>
+  <div class="ribbon"><h2>Play a friend</h2></div><div class="body">
+  <p id="netsay" role="status"></p>
+  <div id="netmain">
+    <label class="field">Your name<input id="nick" maxlength="18" autocomplete="off" placeholder="Player"></label>
+    <div class="row"><button type="button" id="netnew" class="main">Create a game</button><button type="button" id="rejoin" hidden>Rejoin last game</button></div>
+    <form id="netjoin"><label class="field">Join with a code<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC12"></label><button>Join</button></form>
+    <div id="gamesbox"><h3>Open games</h3>
+    <div id="games"></div></div>
+    <div class="invite"><claude-share></claude-share></div>
+  </div>
+  <div id="netwait" hidden><p>Game code</p><output id="netcode"></output><div id="netlink" hidden><input readonly aria-label="Link to this game"><button type="button" id="netcopy" class="green">Copy link</button></div><p id="netwaiting"></p><div class="row"><button type="button" id="netcancel" class="red">Cancel</button></div></div>
+  <div class="row"><button type="button" id="netback" class="blue">Back to menu</button></div></div>
+</section>
+
+<aside id="coach" hidden><small id="coachn"></small><p role="status"></p><div class="row"><button type="button" id="coachnext" class="main">Next</button><button type="button" id="coachskip">Skip the tutorial</button></div></aside>
+
+<div id="dialog" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dtitle"><div class="ribbon"><h2 id="dtitle"></h2></div><div class="body"><div id="dbody"></div><div class="row" id="dbtns"></div></div></div></div>
+<div id="wipe"></div>
+<aside id="toast" role="status" hidden></aside>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/chess.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/duel.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/art.js"></script>
+<script src="js/models.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/sights.js"></script>
+<script src="js/arms.js"></script>
+<script src="js/awards.js"></script>
+<script src="js/ascend.js"></script>
+<script src="js/cosmetics.js"></script>
+<script src="js/world.js"></script>
+<script src="js/music.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/online.js"></script>
+<script src="js/review.js"></script>
+<script src="js/powers.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/hazards.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/replay.js"></script>
+<script src="js/campaign.js"></script>
+<script src="js/trials.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,2 +1,64 @@
-# duel-chess-game
-3D chess where every capture is a gunfight
+# Duel chess
+
+A 3D chess game in the browser where every capture starts a first-person gunfight. Whoever wins the fight keeps the square, and you only win the game by beating the enemy king.
+
+## Play it
+
+**[Play in your browser](https://alexanderconstable.github.io/duel-chess-game/)**. There is nothing to install and no account to make.
+
+### On your own computer
+
+The game is plain HTML, CSS and JavaScript, with nothing to build. It loads Three.js and its fonts from the internet, so you need to be online.
+
+On Windows, run this in the project folder and open http://localhost:8080/ :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File play.ps1
+```
+
+Any other local web server works too.
+
+## Your progress
+
+Opened from claude.ai, the game signs you in with your Claude account and saves your progress there. Any other copy saves in the browser you play in. A save code, under **Account** in the menu, moves your progress from one copy to another.
+
+## Play with friends
+
+Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them. Ranked games on such a site are against computer rivals.
+
+On your own computer (localhost) online play only links tabs of the same browser.
+
+## What's in it
+
+- A campaign of 500 levels: four seasons, then hell, with a shop round between levels
+- An upgrade tree for each kind of piece, with abilities
+- Ascension: start the campaign over for crowns, and spend them on blessings that last for good
+- Quick games against five computer levels, or two players on one keyboard
+- Ranked games, game review, premoves and board arrows
+- 73 achievements in five tiers, from Easy to Impossible, that pay gems
+- A kill replay after every fight, following the last bullet
+- Hall hazards: chandeliers to shoot down, trapdoors, and fire that spreads
+- A second weapon for every piece, with its own upgrade tree and abilities
+- Boss kings with moves of their own on every tenth level
+- A daily challenge with streaks, and boss kings to fight one on one
+- Endless runs: fight after fight, with a gift after each win
+- Skins, scopes, hats and knockouts to buy with gems
+
+## Where things are
+
+| File | What it does |
+| --- | --- |
+| `index.html`, `style.css`, `skin.css` | Page, layout and look |
+| `js/main.js` | Menus, turns, saving |
+| `js/chess.js` | Chess rules and the computer player |
+| `js/duel.js`, `js/arena.js`, `js/replay.js` | Gunfight rules, drawing them, and the kill replay |
+| `js/skills.js`, `js/tree.js`, `js/art.js` | Abilities, upgrade trees and icons |
+| `js/arms.js` | Second weapons and their abilities |
+| `js/bosses.js` | Boss kings and their moves |
+| `js/trials.js` | The Challenges screen |
+| `js/hazards.js` | Chandeliers, trapdoors and fire |
+| `js/powers.js`, `js/awards.js` | How abilities look, and achievements |
+| `js/campaign.js`, `js/ascend.js` | Levels, goals and the map, and ascension |
+| `js/world.js`, `js/models.js`, `js/themes.js` | Valley, hall, pieces and their looks |
+| `js/cosmetics.js`, `js/sights.js` | Shop, player's account, scopes |
+| `js/online.js`, `js/review.js`, `js/fx.js`, `js/music.js` | Online play, review, effects, music |
