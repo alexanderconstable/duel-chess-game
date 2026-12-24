@@ -41,7 +41,7 @@ Object.assign(Duel.prototype, {
     const l = Math.hypot(o.mx, o.mz); if (l > 1) { o.mx /= l; o.mz /= l; }
   },
   /* A chandelier hanging right over the enemy that this fighter could shoot down. */
-  overhead(foe, me) { if (!this.haz) return null; for (let n = 0; n < LAMPS.length; n++) { const [x, z, r] = LAMPS[n]; if (this.lamps[n] > 0 && Math.hypot(foe.x + foe.vx * .5 - x, foe.z + foe.vz * .5 - z) < r + .4 && Math.hypot(me.x - x, me.z - z) > r + 3) { const y = me.y + me.s.tall * EYE; if (this.cast(me.x, y, me.z, x - me.x, LAMPY - y, z - me.z) > 1) return [x, LAMPY, z]; } } return null; }
+  overhead(foe, me) { if (!this.haz) return null; for (let n = 0; n < LAMPS.length; n++) { const [x, z, r] = LAMPS[n]; if (this.lamps[n] > 0 && Math.hypot(foe.x + foe.vx * .5 - x, foe.z + foe.vz * .5 - z) < r + .4 && Math.hypot(me.x - x, me.z - z) > r + 3) { const y = me.y + me.s.tall * EYE; if (this.cast(me.x + me.lx, y, me.z + me.lz, x - me.x - me.lx, LAMPY - y, z - me.z - me.lz) > 1) return [x, LAMPY, z]; } } return null; }
 });
 
 /* ---------- how it looks ---------- */

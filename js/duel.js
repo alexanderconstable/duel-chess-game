@@ -35,6 +35,9 @@ const levelOdds = (a, d, la = 1, ld = 1) => { la = levelOf(la); ld = levelOf(ld)
 
 const ROOM = 39, SPAWN = 33, NEAR = 18, DUEL_TIME = 90, DASH_CD = 1.8, DASH_LEN = .22; // half size of the walkable floor
 const STEP = .55, GRAV = 26, CLIMB = 5, LEAPV = 12, HIGH = .15; // the highest step a fighter walks up, falling, climbing, the knight's jump, and the extra damage from above
+/* Leaning: the head and shoulders go out sideways while the base stays put. f.lean runs from -1 (left) to 1 (right), and f.lx, f.lz is how far the eyes have moved.
+   Shots leave from the moved eyes, and bullets hit the body where it leans to. leanAt: how much of that a point at some height moves, as a share of the body's height. */
+const LEANT = 7, LEANOUT = .3, LEANSLOW = .3, leanAt = h => .35 + .65 * Math.min(1.1, h / EYE), leanBy = f => f.s.rad + LEANOUT;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const NOINPUT = { mx: 0, mz: 0 };
 
@@ -131,7 +134,7 @@ class Duel {
   /* o: {lv: [attacker level, defender level], court: [pieces standing with each, for kings], map} */
   constructor(attacker, defender, o = {}) {
     this.mod = o.mod || ''; this.map = this.mod === 'open' ? PLAYMAPS : (o.map || 0) % MAPS.length; this.cover = MAPS[this.map].map((c, n) => ({ ...c, n, hp: TOUGH[c.kind] || 0, max: TOUGH[c.kind] || 0 })); this.gone = []; this.nk = this.map; // this fight's own copy: powers add walls to it and shots break it
-    const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false }; };
+    const mk = (t, i) => { const s = modded(troop(t, o.lv?.[i], o.court?.[i]), this.mod); return { i, t, s, lv: levelOf(o.lv?.[i] || 1), hp: s.hp, max: s.hp, x: 0, y: 0, z: i ? -SPAWN : SPAWN, vx: 0, vy: 0, vz: 0, air: false, climb: null, a: i ? 0 : Math.PI, p: 0, mode: 'idle', mt: 0, cool: .4, dash: 0, inv: 0, dx: 0, dz: 0, kick: 0, hurt: 0, firing: false, scope: false, acd: s.act.map(a => a && !s.ab.master && !s.spark ? a.cd : 0), shield: s.ab.ward ? s.hp * s.ab.ward : 0, shieldT: s.ab.ward ? 999 : 0, buff: null, buffT: 0, cloak: 0, slow: 0, slowT: 0, mark: 0, markBy: 0, burn: 0, burnN: 0, burnD: 0, calm: 9, chase: 0, boost: 0, boostBy: 0, count: 0, heat: 0, rain: null, leap: null, saved: false, lean: 0, lx: 0, lz: 0 }; };
     this.f = [mk(attacker, 0), mk(defender, 1)]; this.t = 0; this.shots = []; this.ev = []; this.over = false; this.winner = -1; this.id = 0; this.bombs = []; this.strikes = []; this.guards = []; this.armHall(o.haz !== false); this.setBoss(o.boss); if (o.hp) this.f.forEach((f, i) => f.hp = Math.max(1, f.max * (o.hp[i] ?? 1)));
   }
   step(dt, inputs) {
@@ -156,7 +159,12 @@ class Duel {
   /* First cover on the way from one point to another, as a share of the distance; 2 if the way is clear. */
   cast(x, y, z, dx, dy, dz, skip) { let t = 2; for (const c of this.cover) { if (c === skip) continue; const q = enter(c, x, y, z, dx, dy, dz); if (q < t) { t = q; this.struck = c; } } return t; }
   /* Can one fighter see the head or chest of the other? */
-  sees(a, b, ax = a.x, az = a.z, ay = a.y) { if (b.cloak > 0 || (this.mod === 'fog' && Math.hypot(b.x - ax, b.z - az) > 17)) return false; const y = ay + a.s.tall * EYE, dx = b.x - ax, dz = b.z - az; return this.cast(ax, y, az, dx, b.y + b.s.tall * .85 - y, dz) > 1 || this.cast(ax, y, az, dx, b.y + b.s.tall * .5 - y, dz) > 1; }
+  sees(a, b, ax = a.x + (a.lx || 0), az = a.z + (a.lz || 0), ay = a.y) { if (b.cloak > 0 || (this.mod === 'fog' && Math.hypot(b.x - ax, b.z - az) > 17)) return false; const y = ay + a.s.tall * EYE, dx = b.x - ax, dz = b.z - az, lx = b.lx || 0, lz = b.lz || 0, h = leanAt(.85), m = leanAt(.5); return this.cast(ax, y, az, dx + lx * h, b.y + b.s.tall * .85 - y, dz + lz * h) > 1 || this.cast(ax, y, az, dx + lx * m, b.y + b.s.tall * .5 - y, dz + lz * m) > 1; }
+  /* Move a fighter's lean towards what it asks for. A wall at that side stops the head short of it. */
+  tilt(f, want, dt) {
+    f.lean += Math.max(-LEANT * dt, Math.min(LEANT * dt, want - f.lean)); if (Math.abs(f.lean) < .001) { f.lean = f.lx = f.lz = 0; return; }
+    const s = Math.sign(f.lean), R = leanBy(f), x = -Math.cos(f.a) * s, z = Math.sin(f.a) * s, L = R + .25, t = this.cast(f.x, f.y + f.s.tall * EYE, f.z, x * L, 0, z * L); if (t <= 1) f.lean = s * Math.min(Math.abs(f.lean), Math.max(0, (t * L - .25) / R)); const k = Math.abs(f.lean) * R; f.lx = x * k; f.lz = z * k;
+  }
   /* Move a body: along the floor, round cover, up steps and ladders, and down off edges. wx, wz: where it wants to go. */
   body(f, dt, wx, wz) {
     const r = f.s.rad; f.x += f.vx * dt; f.z += f.vz * dt;
@@ -175,7 +183,7 @@ class Duel {
     let tx = 0, tz = 0, grip = this.mod === 'ice' || this.iceT > 0 ? 2.3 : 12;
     if (f.mode === 'dash') { const v = f.leap ? 15 : 22; tx = f.dx * v; tz = f.dz * v; grip = 50; if (f.leap ? f.mt > .2 && !f.air || f.mt > 1.7 : f.mt >= DASH_LEN) { f.mode = 'idle'; f.mt = 0; if (f.leap) { const w = f.leap; f.leap = null; this.boom(f.x, f.y + .3, f.z, w.r, w.dmg * f.s.dm, f.i, true); } } }
     else if (f.mode === 'idle') {
-      f.scope = !!inp.scope; const l = Math.hypot(inp.mx, inp.mz), k = (l > 1 ? 1 / l : 1) * f.s.spd * (f.scope && !ab.glide ? .5 : 1) * (1 + (B ? B.spd : 0) + (f.chase > 0 ? ab.chase : 0)) * (1 - (f.slowT > 0 ? f.slow : 0)); tx = inp.mx * k; tz = inp.mz * k;
+      f.scope = !!inp.scope; const l = Math.hypot(inp.mx, inp.mz), k = (l > 1 ? 1 / l : 1) * f.s.spd * (f.scope && !ab.glide ? .5 : 1) * (1 + (B ? B.spd : 0) + (f.chase > 0 ? ab.chase : 0)) * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 - LEANSLOW * Math.abs(f.lean)); tx = inp.mx * k; tz = inp.mz * k;
       if (B && B.dashes) f.dash = 0; if (inp.use) this.power(f, foe, inp.use - 1, inp);
       if (inp.dash && f.mode === 'idle' && f.dash <= (ab.twice ? cd : 0)) {
         [f.dx, f.dz] = l > .2 ? [inp.mx / l, inp.mz / l] : [Math.sin(f.a), Math.cos(f.a)];
@@ -184,11 +192,11 @@ class Duel {
     }
     const live = f.mode === 'idle' || f.mode === 'dash', g = f.s.gun;
     if (live) {
-      if (inp.a !== undefined) { f.a = inp.a; f.p = Math.max(-1.3, Math.min(1.3, inp.p || 0)); }
+      if (inp.a !== undefined) { f.a = inp.a; f.p = Math.max(-1.3, Math.min(1.3, inp.p || 0)); } this.tilt(f, f.mode === 'idle' && !f.climb ? Math.max(-1, Math.min(1, inp.lean || 0)) : 0, dt);
       f.firing = !!inp.fire; if (ab.ramp) f.heat = Math.max(0, Math.min(1, f.heat + (f.firing ? dt / 3 : -dt)));
       if (inp.fire && f.cool <= 0 && f.mode === 'idle') {
         f.cool = 1 / (g.rate * (1 + (B ? B.rate : 0))); f.kick = 1; f.count++; if (f.cloak > 0) { f.cloak = 0; f.boost = 1; f.boostBy = 1; } const big = ab.nth && f.count % ab.nth === 0, sp = g.spread * (f.scope ? (g.n > 2 ? .7 : .3) : 1), y = f.y + f.s.tall * EYE;
-        for (let n = 0; n < g.n; n++) { const r = () => (Math.random() + Math.random() - 1) * sp, a = f.a + r() / Math.max(.3, Math.cos(f.p)), p = f.p + r(), c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: f.x, y, z: f.z, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home: g.home, m: big ? 3 : 1, b: ab.bounce || 0, pi: ab.pierce || 0 }); }
+        for (let n = 0; n < g.n; n++) { const r = () => (Math.random() + Math.random() - 1) * sp, a = f.a + r() / Math.max(.3, Math.cos(f.p)), p = f.p + r(), c = Math.cos(p); this.shots.push({ id: ++this.id, o: f.i, x: f.x + f.lx, y, z: f.z + f.lz, a, p, sx: Math.sin(a) * c, sy: Math.sin(p), sz: Math.cos(a) * c, t: 0, g, home: g.home, m: big ? 3 : 1, b: ab.bounce || 0, pi: ab.pierce || 0 }); }
         this.ev.push({ k: 'shot', i: f.i });
       }
     }
@@ -197,7 +205,7 @@ class Duel {
     if (gap > 0 && live && Math.abs(f.y - foe.y) < 1.4) { f.x -= dx / d * gap; f.z -= dz / d * gap; }
   }
   /* Does a bullet on this step pass through a body? Its share of the step, or 2. Leaves how high on the body it struck in this.at. */
-  pass(s, dx, dy, dz, b) { const rx = b.x - s.x, rz = b.z - s.z, l2 = dx * dx + dz * dz || 1e-9, q = Math.max(0, Math.min(1, (rx * dx + rz * dz) / l2)), h = this.at = (s.y + dy * q - b.y) / b.s.tall; return h < 1.03 && h > 0 && Math.hypot(rx - dx * q, rz - dz * q) < b.s.rad * (h > HEAD ? .62 : h > .4 ? .82 : 1) + s.g.size * .5 + .1 ? q : 2; }
+  pass(s, dx, dy, dz, b) { let rx = b.x - s.x, rz = b.z - s.z; const l2 = dx * dx + dz * dz || 1e-9; let q = Math.max(0, Math.min(1, (rx * dx + rz * dz) / l2)); if (b.lean) { const k = leanAt(Math.max(0, (s.y + dy * q - b.y) / b.s.tall)); rx += b.lx * k; rz += b.lz * k; q = Math.max(0, Math.min(1, (rx * dx + rz * dz) / l2)); } const h = this.at = (s.y + dy * q - b.y) / b.s.tall; return h < 1.03 && h > 0 && Math.hypot(rx - dx * q, rz - dz * q) < b.s.rad * (h > HEAD ? .62 : h > .4 ? .82 : 1) + s.g.size * .5 + .1 ? q : 2; }
   bullets(dt) {
     this.shots = this.shots.filter(s => {
       const foe = this.f[1 - s.o], L = s.g.speed * dt, dx = s.sx * L, dy = s.sy * L, dz = s.sz * L; s.t += dt; if (s.home && !this.over && s.t > .25 && foe.mode !== 'dead' && !foe.cloak) this.steer(s, foe, dt); let t = this.cast(s.x, s.y, s.z, dx, dy, dz, s.skip), k = t <= 1 ? 'wood' : '', c = this.struck;
@@ -273,7 +281,7 @@ class Duel {
   power(f, foe, i, inp) {
     const a = f.s.act[i]; if (!a || f.acd[i] > 0 || this.over || f.mode !== 'idle') return false; const s = Math.sin(f.a), c = Math.cos(f.a), dm = f.s.dm; let e = { k: 'power', i: f.i, of: a.k, n: a.n, x: f.x, y: f.y, z: f.z };
     if (a.k === 'kneel' && !this.sees(f, foe)) return false;
-    if (a.k === 'nade') { const p = f.p + .16, q = Math.cos(p); this.bombs.push({ id: ++this.id, o: f.i, x: f.x + s * .8, y: f.y + f.s.tall * EYE, z: f.z + c * .8, vx: s * q * 27, vy: Math.sin(p) * 27, vz: c * q * 27, t: 0, r: a.r, dmg: a.dmg * dm }); }
+    if (a.k === 'nade') { const p = f.p + .16, q = Math.cos(p); this.bombs.push({ id: ++this.id, o: f.i, x: f.x + f.lx + s * .8, y: f.y + f.s.tall * EYE, z: f.z + f.lz + c * .8, vx: s * q * 27, vy: Math.sin(p) * 27, vz: c * q * 27, t: 0, r: a.r, dmg: a.dmg * dm }); }
     else if (a.k === 'heal') f.hp = Math.min(f.max, f.hp + f.max * a.amt);
     else if (a.k === 'shield') { f.shield = Math.max(f.shield, f.max * a.amt); f.shieldT = a.time; }
     else if (a.k === 'rage') { f.buff = a; f.buffT = a.time; if (a.heal) f.hp = Math.min(f.max, f.hp + f.max * a.heal); }
@@ -319,18 +327,22 @@ class Duel {
 
 /* Fighter AI. skill 0..1 sets how steady its aim is, how well it leads, how fast it reacts and turns, and whether it uses cover, scope and dash. */
 const RANGE = [0, 15, 11, 25, 6, 14, 15], PERCH = [0, .4, .3, .65, .12, .4, .35]; // the distance each likes to fight at, and how keen it is on high ground
+const peeks = (D, me, foe, ox, oz) => D.cast(me.x, me.y + me.s.tall * EYE, me.z, ox * 1.25, 0, oz * 1.25) > 1 && D.sees(me, foe, me.x + ox, me.z + oz); // would leaning that way show the enemy?
 function makeBrain(skill) {
   const rnd = (a, b) => a + Math.random() * (b - a), F = new Int16Array(NN * NN), mineF = new Int16Array(NN * NN), wob = .085 * (1 - skill) ** 1.3 + .009;
-  const upF = new Int16Array(NN * NN); let lamp = null, lampT = rnd(1, 3), climb = 0, wish = rnd(1, 4), prey = null;
+  const upF = new Int16Array(NN * NN); let peek = 0, peekS = 0, rest = rnd(.5, 2), lamp = null, lampT = rnd(1, 3), climb = 0, wish = rnd(1, 4), prey = null;
   let side = Math.random() < .5 ? -1 : 1, flip = 0, look = 0, path = 0, see = false, seen = 0, nx = 0, ny = 0, dodge = false, hold = 0, hide = 0, spot = null, mark = -1, tired = 0, head = false, ay = null, ap = 0, ask = rnd(.5, 2);
   return (me, foe, D, dt) => {
     const RANGE_ME = me.s.near || RANGE[me.t], o = { mx: 0, mz: 0, fire: false, scope: false, dash: false }, g = me.s.gun, dx = foe.x - me.x, dz = foe.z - me.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, { g: nav, H, P } = navOf(D.nk), up = me.y > 1;
-    if (ay === null) { ay = me.a; mark = me.hp; } flip -= dt; look -= dt; path -= dt; hold -= dt; hide -= dt; tired -= dt; wish -= dt; climb -= dt;
+    if (ay === null) { ay = me.a; mark = me.hp; } flip -= dt; look -= dt; path -= dt; hold -= dt; hide -= dt; tired -= dt; wish -= dt; climb -= dt; peek -= dt; rest -= dt;
     if (flip <= 0) { side = Math.random() < .7 ? -side : side; flip = rnd(.5, 1.3) + (1 - skill) * .8; }
     if (look <= 0) {
       look = .06 + (1 - skill) * .16; see = D.sees(me, foe); dodge = false; head = Math.random() < skill * .4;
       for (const s of D.shots) if (s.o !== me.i) { const rx = me.x - s.x, rz = me.z - s.z, al = rx * s.sx + rz * s.sz, off = Math.abs(rx * s.sz - rz * s.sx); if (al > 0 && al < s.g.speed * .25 && off < me.s.rad + .3 && Math.random() < skill * skill * .5) dodge = true; }
       if (hold <= 0 && Math.random() < (1 - skill) * .22) hold = rnd(.25, .8);
+      /* cover in the way? better fighters lean round its edge for a moment instead of walking out */
+      if (!see && peek <= 0 && rest <= 0 && climb <= 0 && !me.climb && !me.air && d < RANGE_ME + 16 && Math.random() < skill * .6) for (const s of [side, -side]) { const R = leanBy(me) * s; if (peeks(D, me, foe, -uz * R, ux * R)) { peek = rnd(.7, 1.5) + .15; peekS = s; rest = peek + rnd(1, 3.5); break; } }
+      if (peek > 0 && me.calm < .1 && Math.random() < skill * .25) peek = 0;
       const G = D.guards.find(q => q.o !== me.i), gd = G ? Math.hypot(G.x - me.x, G.z - me.z) : 99; if (!G || !D.sees(me, { x: G.x, y: G.y, z: G.z, s: G.s, cloak: 0 })) prey = null; else if (!see || (gd < 9 && gd < d * .8 && (prey || Math.random() < .25))) prey = G; else prey = null;
     }
     seen = see ? seen + dt : 0;
@@ -346,7 +358,9 @@ function makeBrain(skill) {
       if (spot) { hide = rnd(1.2, 2.4); field(D.nk, spot[0], spot[1], mineF, H[cellOf(spot[1]) * NN + cellOf(spot[0])]); }
     }
     if (!see) mark = me.hp;
+    if (hide > 0) peek = 0; if (peek > 0) o.lean = peekS;
     if (hide > 0 && spot) { if (Math.hypot(spot[0] - me.x, spot[1] - me.z) > .8) walk(mineF); }
+    else if (peek > 0) { /* stand still while leaning out */ }
     else if (climb > 0) walk(upF);
     else if (!see) walk(F);
     else if (me.climb) walk(F);
@@ -356,8 +370,8 @@ function makeBrain(skill) {
     }
     if (D.haz) { D.shun(me, o); if ((lampT -= dt) <= 0) { lampT = 1; lamp = see && skill > .3 && Math.random() < skill * .5 ? D.overhead(foe, me) : null; if (lamp) lampT = .9; } }
     /* aim: turn towards the target at a limited speed, with an unsteady hand */
-    const E = prey || foe, ed = prey ? Math.hypot(E.x - me.x, E.z - me.z) : d, T = ed / g.speed * (.2 + skill * .8), tx = E.x + E.vx * T - me.x, tz = E.z + E.vz * T - me.z; let wa = Math.atan2(tx, tz), wp = Math.atan2(E.y + E.s.tall * (head ? .85 : .55) - me.y - me.s.tall * EYE, ed);
-    if (!see && !prey && (o.mx || o.mz) && hide <= 0 && F[cellOf(me.z) * NN + cellOf(me.x)] > 9) { wa = Math.atan2(o.mx, o.mz); wp = 0; }
+    const E = prey || foe, ed = prey ? Math.hypot(E.x - me.x, E.z - me.z) : d, T = ed / g.speed * (.2 + skill * .8), hh = head ? .85 : Math.abs(E.lean || 0) > .3 ? .68 : .55, lk = E.lean ? leanAt(hh) : 0, tx = E.x + (E.lx || 0) * lk + E.vx * T - me.x - me.lx, tz = E.z + (E.lz || 0) * lk + E.vz * T - me.z - me.lz; let wa = Math.atan2(tx, tz), wp = Math.atan2(E.y + E.s.tall * hh - me.y - me.s.tall * EYE, ed);
+    if (!see && !prey && peek <= 0 && (o.mx || o.mz) && hide <= 0 && F[cellOf(me.z) * NN + cellOf(me.x)] > 9) { wa = Math.atan2(o.mx, o.mz); wp = 0; }
     if (lamp) { wa = Math.atan2(lamp[0] - me.x, lamp[2] - me.z); wp = Math.atan2(lamp[1] - me.y - me.s.tall * EYE, Math.hypot(lamp[0] - me.x, lamp[2] - me.z)); }
     const j = Math.sqrt(dt) * wob * 2.2; nx += -nx * 2.4 * dt + rnd(-1, 1) * 1.7 * j; ny += -ny * 2.4 * dt + rnd(-1, 1) * 1.2 * j;
     const off = wrap(wa - ay), turn = (3.5 + skill * 7) * dt; ay += Math.max(-turn, Math.min(turn, off * Math.min(1, (6 + skill * 14) * dt))); ap += Math.max(-turn, Math.min(turn, (wp - ap) * Math.min(1, (6 + skill * 14) * dt)));

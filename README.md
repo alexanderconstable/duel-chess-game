@@ -37,6 +37,7 @@ On your own computer (localhost) online play only links tabs of the same browser
 - Ranked games, game review, premoves and board arrows
 - 73 achievements in five tiers, from Easy to Impossible, that pay gems
 - A kill replay after every fight, following the last bullet
+- Leaning with Q and E, to peek and shoot round the edge of cover
 - Hall hazards: chandeliers to shoot down, trapdoors, and fire that spreads
 - A second weapon for every piece, with its own upgrade tree and abilities
 - Boss kings with moves of their own on every tenth level

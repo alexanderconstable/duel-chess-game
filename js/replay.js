@@ -5,7 +5,7 @@ Object.assign(Arena.prototype, {
   replays: true,
   record() {
     const D = this.D; if (this.mode !== 'one' || this.net || !this.replays || !this.wantReplay || D.over) return; const T = this.tape;
-    T.push({ t: D.t, f: D.f.map(f => ({ x: f.x, y: f.y, z: f.z, a: f.a, p: f.p, vx: f.vx, vz: f.vz, mode: f.mode, mt: f.mt, kick: f.kick, firing: f.firing, scope: f.scope, dx: f.dx, dz: f.dz, hurt: f.hurt, cloak: f.cloak, hp: f.hp })), s: D.shots.map(s => ({ ...s })) }); while (T.length && T[0].t < D.t - TAPE) T.shift();
+    T.push({ t: D.t, f: D.f.map(f => ({ x: f.x, y: f.y, z: f.z, a: f.a, p: f.p, vx: f.vx, vz: f.vz, mode: f.mode, mt: f.mt, kick: f.kick, firing: f.firing, scope: f.scope, dx: f.dx, dz: f.dz, hurt: f.hurt, cloak: f.cloak, hp: f.hp, lean: f.lean, lx: f.lx, lz: f.lz })), s: D.shots.map(s => ({ ...s })) }); while (T.length && T[0].t < D.t - TAPE) T.shift();
   },
   /* Gives false when there is nothing worth showing: the clock ran out, or the fight ended at once. */
   startReplay() {
@@ -18,7 +18,7 @@ Object.assign(Arena.prototype, {
     const R = this.rep, D = this.D, T = R.T; raw = Math.min(raw, .05); this.t += raw; if (R.skip) return this.endReplay(); const fly = Math.max(.02, R.end - R.first); R.rate = R.dead ? .55 : R.t < R.first ? Math.min(1, .35 + (R.first - R.t) * 1.6) : R.id < 0 ? .33 : Math.min(.6, fly / FLY); const dt = raw * R.rate;
     if (!R.dead) {
       R.t += dt; while (R.i < T.length - 2 && T[R.i + 1].t <= R.t) R.i++; const A = T[R.i], B = T[R.i + 1] || A, q = Math.max(0, Math.min(1, (R.t - A.t) / (B.t - A.t || 1))), mix = (a, b) => a + (b - a) * q;
-      D.f.forEach((f, i) => { const a = A.f[i], b = B.f[i], far = Math.hypot(a.x - b.x, a.z - b.z) > 3; for (const k of ['x', 'y', 'z', 'p', 'vx', 'vz', 'kick', 'mt', 'hurt', 'hp']) f[k] = far ? b[k] : mix(a[k], b[k]); f.a = a.a + wrap(b.a - a.a) * q; f.mode = a.mode; f.firing = a.firing; f.scope = a.scope; f.dx = a.dx; f.dz = a.dz; f.cloak = a.cloak; });
+      D.f.forEach((f, i) => { const a = A.f[i], b = B.f[i], far = Math.hypot(a.x - b.x, a.z - b.z) > 3; for (const k of ['x', 'y', 'z', 'p', 'vx', 'vz', 'kick', 'mt', 'hurt', 'hp', 'lean', 'lx', 'lz']) f[k] = far ? b[k] : mix(a[k], b[k]); f.a = a.a + wrap(b.a - a.a) * q; f.mode = a.mode; f.firing = a.firing; f.scope = a.scope; f.dx = a.dx; f.dz = a.dz; f.cloak = a.cloak; });
       D.shots = A.s.map(s => { const n = B.s.find(o => o.id === s.id), L = s.g.speed * (B.t - A.t); return { ...s, t: s.t + (B.t - A.t) * q, x: mix(s.x, n ? n.x : s.x + s.sx * L), y: mix(s.y, n ? n.y : s.y + s.sy * L), z: mix(s.z, n ? n.z : s.z + s.sz * L) }; });
       if (!R.fired && R.t >= R.first) { R.fired = true; Sound.gun(D.f[R.w].s.key || D.f[R.w].t); }
       if (R.t >= R.end) { R.dead = .001; const f = D.f[R.l]; D.shots = []; f.mode = 'dead'; f.mt = 0; f.hurt = 0; D.f[R.w].firing = false; Sound.play('big'); this.sparks.emit(ARENA.x + f.x, f.y + f.s.tall * .6, f.z, '#ffe08a', 34, { v: 5, up: 3, life: .5, size: .13 }); }
