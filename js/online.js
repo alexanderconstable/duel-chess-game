@@ -31,19 +31,55 @@ async function peerRoom(name, host) {
   await new Promise((r, j) => { const late = setTimeout(() => j(new Error('timeout')), 15000), start = () => { P = host ? new Peer(id) : new Peer(); P.on('open', () => { clearTimeout(late); r(); if (!host) call(); }); P.on('connection', hook); P.on('disconnected', () => { if (!dead && !P.destroyed) setTimeout(() => { try { P.reconnect(); } catch (e) {} }, 1500); }); P.on('error', e => { if (dead) return; if (e.type === 'unavailable-id') { P.destroy(); setTimeout(start, 2000); } else if (e.type === 'peer-unavailable') setTimeout(call, 1500); }); }; start(); });
   return api;
 }
+/* The ranked queue on an ordinary website. It needs no server of its own: the first player to look for a match keeps the list, and everyone after that
+   connects to them. When the keeper stops or their connection drops, one of the others takes over. Nobody is in it who is not looking for a match. */
+function peerQueue(name) {
+  const id = 'duelchess-' + name, fns = new Set(), lines = new Map(); let mine = null, P = null, run = 0, on = false, up = false, keeper = false, line = null, heard = 0, others = [], share = 0, off = 0, late = 0;
+  const fire = () => fns.forEach(f => f({ peers: api.peers() })), put = (c, d) => { try { if (c.open) c.send(d); } catch (e) {} }, soon = () => 200 + Math.random() * 900;
+  const tidy = o => !o || typeof o !== 'object' || !/^[a-z0-9]{5}$/.test(o.code) ? null : { code: o.code, rk: 1, elo: num(o.elo, 100, 4000), id: txt(o.id).slice(0, 12), to: /^[a-z0-9]{5}$/.test(o.to) ? o.to : '', no: (Array.isArray(o.no) ? o.no : []).slice(0, 8).map(v => txt(v).slice(0, 12)) };
+  const spread = () => { share = 0; if (!keeper) return; const l = [], had = new Set([mine?.code]); for (const [c, q] of lines) if (q.o && !had.has(q.o.code)) { had.add(q.o.code); l.push([c, q.o]); } others = l.map(q => q[1]); for (const c of lines.keys()) put(c, { l: [...(mine ? [mine] : []), ...l.filter(q => q[0] !== c).map(q => q[1])] }); fire(); };
+  const tell = () => { if (keeper) share = share || setTimeout(spread, 40); else if (up) put(line, { o: mine || 0 }); };
+  const stop = now => { run++; clearTimeout(late); clearTimeout(share); share = 0; for (const c of lines.keys()) put(c, { bye: 1 }); if (!keeper && up) put(line, { o: 0 }); const p = P; P = line = null; on = up = keeper = false; others = []; lines.clear(); if (p) now ? p.destroy() : setTimeout(() => p.destroy(), 300); };
+  const again = ms => { stop(); fire(); if (!mine) return; on = true; const r = run; setTimeout(() => r === run && start(), ms); };
+  /* Ask for the keeper's name. If it is free this page is the keeper; if it is taken, somebody else is, and this page visits them. */
+  async function start() {
+    on = true; const r = ++run, live = () => r === run; try { await peerLib(); } catch (e) { if (live()) again(4000); return; } if (!live()) return;
+    const p = P = new Peer(id); late = setTimeout(() => live() && !up && again(soon()), 12000);
+    p.on('open', () => { if (!live()) return; clearTimeout(late); up = keeper = true; tell(); fire(); }); p.on('connection', c => live() ? greet(c) : c.close());
+    p.on('disconnected', () => { if (live()) setTimeout(() => { try { if (live() && !p.destroyed) p.reconnect(); } catch (e) {} }, 1000); });
+    p.on('error', e => { if (!live()) return; if (e.type === 'unavailable-id') { if (keeper) return again(soon()); clearTimeout(late); p.destroy(); visit(r); } else if (!up || p.destroyed) again(2000 + soon()); });
+  }
+  function greet(c) {
+    const gone = () => { if (lines.delete(c)) tell(); }; c.on('open', () => { if (!keeper || lines.size > 59) return c.close(); lines.set(c, { o: null, at: Date.now() }); }); c.on('close', gone); c.on('error', gone);
+    c.on('data', d => { const q = lines.get(c); if (!q) return; q.at = Date.now(); if (d && typeof d === 'object' && 'o' in d) { q.o = tidy(d.o); tell(); } });
+  }
+  function visit(r) {
+    const live = () => r === run, lost = () => { if (live()) again(soon()); }, p = P = new Peer(); late = setTimeout(() => !up && lost(), 9000); p.on('error', () => !up && lost());
+    p.on('open', () => { if (!live() || line) return; const c = line = p.connect(id, { reliable: true }); c.on('open', () => { if (!live()) return; clearTimeout(late); up = true; heard = Date.now(); tell(); }); c.on('close', lost); c.on('error', lost);
+      c.on('data', d => { if (!live() || !d || typeof d !== 'object') return; heard = Date.now(); if (d.bye) return lost(); if (Array.isArray(d.l)) { others = d.l.slice(0, 60).map(tidy).filter(o => o && o.code !== mine?.code); fire(); } }); });
+  }
+  setInterval(() => { if (!up) return; const now = Date.now(); if (!keeper) return now - heard > 12000 ? again(soon()) : put(line, { hb: 1 }); for (const [c, q] of lines) if (now - q.at > 12000) { lines.delete(c); try { c.close(); } catch (e) {} tell(); } else put(c, { hb: 1 }); }, 2500);
+  addEventListener('pagehide', () => { if (!on) return; stop(true); again(500); });
+  const api = {
+    presence: async p => { if (!('open' in p)) return; clearTimeout(off); mine = p.open?.rk ? tidy(p.open) : null; if (mine && !on) return start(); tell(); if (!mine) off = setTimeout(stop, 1200); },
+    peers: () => [{ peer: 'me', presence: { open: mine }, sameTab: true }, ...others.map(o => ({ peer: o.code, presence: { open: o }, sameTab: false }))], onPeers: f => { fns.add(f); setTimeout(fire); return () => fns.delete(f); }, ready: () => up
+  };
+  return api;
+}
 const Online = {
   kind: '', lobby: null, going: null, joinRoom: null,
   connect() {
     return this.going || (this.going = (async () => {
       let ns = null; if (window.claude?.use) ns = await Promise.race([window.claude.use('room').catch(() => null), new Promise(r => setTimeout(r, 25000))]);
       if (ns) { this.kind = 'room'; this.lobby = ns; this.joinRoom = n => ns.join(n); }
-      else if (!window.claude?.use && window.RTCPeerConnection && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.search.includes('peer'))) { this.kind = 'peer'; this.lobby = { presence: async () => {}, peers: () => [], onPeers: () => () => {} }; this.joinRoom = peerRoom; }
+      else if (!window.claude?.use && window.RTCPeerConnection && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.search.includes('peer'))) { this.kind = 'peer'; this.lobby = peerQueue(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ranked-test' : 'ranked-1'); this.joinRoom = peerRoom; }
       else if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.BroadcastChannel) { this.kind = 'tabs'; this.lobby = tabRoom('lobby'); this.joinRoom = async n => tabRoom(n); }
       else this.going = null; return this.kind;
     })());
   },
   open(rk) { return (this.lobby?.peers() || []).filter(p => !p.sameTab && /^[a-z0-9]{5}$/.test(p.presence?.open?.code || '') && !!p.presence.open.rk === rk); },
-  seekers() { return this.open(true).map(p => ({ code: p.presence.open.code, elo: num(p.presence.open.elo, 100, 4000) })); },
+  seekers() { return this.open(true).map(p => ({ code: p.presence.open.code, elo: num(p.presence.open.elo, 100, 4000), id: txt(p.presence.open.id), to: txt(p.presence.open.to), no: Array.isArray(p.presence.open.no) ? p.presence.open.no : [] })); },
+  get ready() { return this.lobby?.ready ? this.lobby.ready() : !!this.lobby; },
   games() { return this.open(false).map(p => ({ code: p.presence.open.code, nick: (txt(p.presence.open.nick) || 'Someone').slice(0, 18) })); },
   offer(o) { this.lobby?.presence({ open: o }).catch(() => {}); }
 };

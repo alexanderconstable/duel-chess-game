@@ -247,7 +247,7 @@
   function endDialog() {
     preClear(); if (stage?.tut) return lessonOver(G.over.winner === 0); if (stage?.daily) return dialog(G.end[0], [G.end[1]], [['Back to challenges', () => show('trials')], ['Menu', () => show('menu')]]); const st = stage, won = G.over.winner === cfg.side, again = () => begin(null, { stage: st });
     dialog(G.end[0], [G.end[1]], st ? won ? [['Shop round', () => openCamp(st.i + 1)], ['Map', () => openMap(st.i, st.i + 1)]] : [['Shop round', () => openCamp(st.i)], ['Try again', again], ['Map', () => openMap(st.i)]]
-      : [cfg.opp === 'net' ? ['Rematch', rematch] : rk ? ['Next match', () => show('rank')] : ['Play again', () => begin()], ['Menu', () => show(rk ? 'rank' : 'menu')]]);
+      : [...(cfg.opp === 'net' && rk ? [['Find a match', () => { show('rank'); guard(findMatch); }]] : []), cfg.opp === 'net' ? ['Rematch', rematch] : rk ? ['Next match', () => show('rank')] : ['Play again', () => begin()], ['Menu', () => show(rk ? 'rank' : 'menu')]]);
   }
   /* The three stars of a campaign level. */
   const goals = (st, got) => ['Win the level', ...st.extra.map(starText)].map((t, i) => `<li class="${got[i] ? 'got' : ''}"><i class="star"></i>${t}</li>`).join('');
@@ -546,7 +546,7 @@
 
   /* ---------- signing in on the game's own website ---------- */
   let fresh = false, busy = false, wants = ''; // fresh: the form makes a new account. wants: what the password is being asked for
-  function loginDraw() { $('#login h3').textContent = fresh ? 'Create an account' : 'Sign in'; $('#lgo').textContent = busy ? 'One momentâ€¦' : fresh ? 'Create account' : 'Sign in'; $('#lgo').disabled = busy; $('#lswap').textContent = fresh ? 'I have an account' : 'Create an account'; $('#lforgot').hidden = fresh; $('#lword').autocomplete = fresh ? 'new-password' : 'current-password'; const [a, b] = $$('#login small'); a.textContent = fresh ? 'Pick a name of 3 to 18 letters and numbers. Use an email instead if you want to be able to reset a forgotten password.' : ''; b.textContent = fresh ? 'At least 8 characters, and not one you use anywhere else.' : ''; }
+  function loginDraw() { $('#login h3').textContent = fresh ? 'Create an account' : 'Sign in'; $('#lgo').textContent = busy ? 'One moment…' : fresh ? 'Create account' : 'Sign in'; $('#lgo').disabled = busy; $('#lswap').textContent = fresh ? 'I have an account' : 'Create an account'; $('#lforgot').hidden = fresh; $('#lword').autocomplete = fresh ? 'new-password' : 'current-password'; const [a, b] = $$('#login small'); a.textContent = fresh ? 'Pick a name of 3 to 18 letters and numbers. Use an email instead if you want to be able to reset a forgotten password.' : ''; b.textContent = fresh ? 'At least 8 characters, and not one you use anywhere else.' : ''; }
   async function loginDo(work, say) { if (busy) return false; busy = true; say.textContent = ''; loginDraw(); $('#lyes').disabled = true; let ok = true; try { await work(); } catch (e) { ok = false; Sound.play('bad'); say.textContent = Login.says(e); } busy = false; $('#lyes').disabled = false; loginDraw(); return ok; }
   $('#lswap').onclick = () => { fresh = !fresh; $('#lsay').textContent = ''; loginDraw(); $('#lname').focus(); }; $('#lsee').onchange = e => $('#lword').type = e.target.checked ? 'text' : 'password';
   $('#login').onsubmit = async e => {
@@ -556,7 +556,7 @@
   };
   $('#lforgot').onclick = async () => { const n = $('#lname').value.trim(), say = $('#lsay'); if (!n.includes('@') || !Login.named(n)) return say.textContent = 'Type the email address of your account above, then press this again. An account made with only a username cannot be reset by email.'; if (await loginDo(() => Login.forgot(n).catch(e => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; }), say)) say.textContent = 'If that address has an account, a link to pick a new password is on its way to it.'; };
   const signedOut = text => { store.set('game', null); ses.set(null); Wallet.gone(); Wallet.topAt = 0; show('account'); $('#accsay').textContent = text; };
-  $('#lout').onclick = async () => { if (busy) return; busy = true; $('#accsay').textContent = 'Saving firstâ€¦'; const ok = await Wallet.leave(); busy = false; const go = () => { Login.drop(); signedOut('You are signed out.'); }; if (ok) return go(); $('#accsay').textContent = ''; dialog('Sign out without saving?', [`<p>Your latest progress is not in your account yet. If you sign out now, this is lost:</p><ul class="trade"><li class="lose"><b>In this browser</b>${tellSave(Wallet.me)}</li></ul>`], [['Stay signed in', null], ['Sign out', go]]); };
+  $('#lout').onclick = async () => { if (busy) return; busy = true; $('#accsay').textContent = 'Saving first…'; const ok = await Wallet.leave(); busy = false; const go = () => { Login.drop(); signedOut('You are signed out.'); }; if (ok) return go(); $('#accsay').textContent = ''; dialog('Sign out without saving?', [`<p>Your latest progress is not in your account yet. If you sign out now, this is lost:</p><ul class="trade"><li class="lose"><b>In this browser</b>${tellSave(Wallet.me)}</li></ul>`], [['Stay signed in', null], ['Sign out', go]]); };
   const sure = (what, title, text, yes) => { wants = what; $('#lsure').hidden = false; $('#lsure h3').textContent = title; $('#lsure .hint').textContent = text; $('#lnewbox').hidden = what !== 'pass'; $('#lnew').required = what === 'pass'; $('#lsure input[name=username]').value = Login.me?.name || ''; $('#lyes').textContent = yes; $('#lyes').className = what === 'del' ? 'red' : 'main'; $('#lold').value = $('#lnew').value = $('#lsure2').textContent = ''; $('#lold').focus(); };
   $('#lpass').onclick = () => sure('pass', 'Change password', 'Other computers will have to sign in again.', 'Change it'); $('#ldel').onclick = () => sure('del', 'Delete account', 'This deletes your account, the progress saved in it and your place on the leaderboard for good. Copy your save code first if you may want your progress back.', 'Delete for good'); $('#lnot').onclick = () => $('#lsure').hidden = true;
   $('#lsure').onsubmit = async e => { e.preventDefault(); const say = $('#lsure2'), old = $('#lold').value, w = $('#lnew').value; if (wants === 'pass' && w.length < 8) return say.textContent = 'Pick a password of at least 8 characters.'; if (!await loginDo(() => wants === 'pass' ? Login.change(old, w) : Login.erase(old), say)) return; $('#lold').value = $('#lnew').value = ''; $('#lsure').hidden = true; if (wants === 'del') signedOut('Your account is deleted.'); else $('#accsay').textContent = 'Your password is changed.'; };
@@ -728,20 +728,27 @@
     const ol = $('#ladder'); ol.innerHTML = l.map((p, i) => `<li class="${p.me ? 'me' : ''}"><i>${p.e < low ? '–' : i + 1}</i>${badge(p.e, 26)}<b>${esc(p.n)}${p.me && M.nick ? ' (you)' : ''}</b><small class="${p.bot ? 'bot' : ''}">${p.bot ? 'Computer' : `${p.w} won, ${p.l} lost`}</small><strong>${p.e}</strong></li>`).join(''); const me = ol.querySelector('.me'); ol.scrollTop = me.offsetTop - ol.offsetTop - ol.clientHeight / 2 + 20;
   }
   const newCode = () => Array.from({ length: 5 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.random() * 31 | 0]).join(''), myRk = () => ({ rk: 1, state: { elo: Wallet.me.elo, rk: 1 } });
-  const queue = () => { Object.assign(seek, { code: newCode(), pair: '', at: 0 }); Online.offer({ code: seek.code, nick: nick(), rk: 1, elo: Wallet.me.elo }); };
+  /* to: the player this page has settled on. no: players it just failed to reach, so the queue tries somebody else first. */
+  const offer = () => Online.offer({ code: seek.code, rk: 1, elo: Wallet.me.elo, id: seek.id, to: seek.to, no: seek.no.map(n => n[0]) }), queue = () => { Object.assign(seek, { code: newCode(), pair: '', at: 0, to: '' }); offer(); };
   async function findMatch() {
-    Sound.wake(); nick(); $('#ranksay').textContent = 'Connecting…'; const k = await Online.connect(); if (view !== 'rank') return; if (k === 'peer') return $('#ranksay').textContent = 'There is no queue on this site. Send a friend a link from Play a friend, or take on a computer rival for your rating.'; if (!k) return $('#ranksay').textContent = 'Playing other people works from the game\u2019s claude.ai link while signed in. Computer rivals count for your rating too.'; listen();
-    $('#ranksay').textContent = k === 'tabs' ? 'This copy only finds players in other tabs on this computer.' : ''; seek = { t: Date.now() }; queue(); netUi(true); seekTick();
+    Sound.wake(); nick(); $('#ranksay').textContent = 'Connecting…'; const k = await Online.connect(); if (view !== 'rank') return; if (!k) return $('#ranksay').textContent = 'Playing other people works from the game\u2019s claude.ai link while signed in. Computer rivals count for your rating too.'; listen();
+    $('#ranksay').textContent = k === 'tabs' ? 'This copy only finds players in other tabs on this computer.' : ''; seek = { t: Date.now(), id: newCode() + newCode(), no: [] }; queue(); netUi(true); seekTick();
   }
   /* Everyone in the queue sorts it the same way and pairs neighbours, so two pages pick each other without a referee. */
   function seekTick() {
-    if (!seek || view !== 'rank') return; const now = Date.now(), s = Math.floor((now - seek.t) / 1000); $('#rankwaiting').textContent = net ? 'Found someone. Joining…' : `Looking for a player near ${Wallet.me.elo}. ${s} s${s > 20 ? '. Nobody yet. A computer rival is ready any time.' : ''}`;
-    if (net) { if (!net.opp && now - seek.at > 10000) { dropNet(); queue(); } return; }
-    const l = [{ code: seek.code, elo: Wallet.me.elo }, ...Online.seekers()].sort((a, b) => a.elo - b.elo || (a.code < b.code ? -1 : 1)), [p, first] = pairUp(l, seek.code), key = p ? p.code : ''; if (key !== seek.pair) { seek.pair = key; seek.at = now; return; } if (!key || now - seek.at < 1500) return;
-    seek.at = now; tryOpen(newMatch(!first ? { code: key, ...myRk() } : { code: seek.code, host: true, side0: Math.random() < .5 ? 0 : 1, ...myRk() }));
+    if (!seek || view !== 'rank') return; const now = Date.now(), s = Math.floor((now - seek.t) / 1000); $('#rankwaiting').textContent = net ? 'Found someone. Joining…' : Online.ready ? `Looking for a player near ${Wallet.me.elo}. ${s} s${s > 20 ? '. Nobody yet. A computer rival is ready any time.' : ''}` : `Joining the queue. ${s} s${s > 20 ? '. This is taking longer than it should. Check your internet, or play a computer rival.' : ''}`;
+    if (net) { if (!net.opp && now - seek.at > (Online.kind === 'peer' ? 14000 : 10000)) { seek.no.push([seek.foe, now]); net.set({ end: [net.gn, 'cancel'] }); dropNet(); queue(); } return; }
+    if (seek.no.length && now - seek.no[0][1] > 30000) { seek.no.shift(); offer(); }
+    const l = [{ code: seek.code, elo: Wallet.me.elo, id: seek.id, to: '', no: seek.no.map(n => n[0]) }, ...Online.seekers()].sort((a, b) => a.elo - b.elo || (a.code < b.code ? -1 : 1)), [p, first] = pairUp(l, seek.code), key = p ? p.code : '', asked = p?.to === seek.code; if (key !== seek.pair) { seek.pair = key; seek.at = now; if (!asked) return; } if (!key || (!asked && now - seek.at < 1500)) return;
+    seek.at = now; seek.foe = p.id; seek.to = key; offer(); tryOpen(newMatch(!first ? { code: key, ...myRk() } : { code: seek.code, host: true, side0: Math.random() < .5 ? 0 : 1, ...myRk() }));
   }
-  /* The two closest ratings meet first, then the next two. Gives the player this page meets, and whether this page hosts. */
-  function pairUp(l, me) { l = [...l]; while (l.length > 1) { let b = 0; for (let i = 1; i < l.length - 1; i++) if (l[i + 1].elo - l[i].elo < l[b + 1].elo - l[b].elo) b = i; const [x, y] = l.splice(b, 2); if (x.code === me) return [y, true]; if (y.code === me) return [x, false]; } return [null, false]; }
+  /* The two closest ratings meet first, then the next two. Whoever has settled on somebody is left alone, and a player who has settled on this page is taken at once. Gives the player this page meets, and whether this page hosts. */
+  function pairUp(l, me) {
+    const I = l.findIndex(p => p.code === me), ok = (a, b) => !a.no.includes(b.id) && !b.no.includes(a.id), h = l.findIndex(p => p.to === me && ok(p, l[I])); if (h >= 0) return [l[h], I < h];
+    const busy = new Set(l.flatMap(p => p.to ? [p.code, p.to] : [])); busy.delete(me); const f = l.filter(p => !busy.has(p.code)), all = [];
+    for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) if (ok(f[i], f[j])) all.push([f[j].elo - f[i].elo, i, j]); all.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    const met = new Set(); for (const [, i, j] of all) { if (met.has(i) || met.has(j)) continue; if (f[i].code === me) return [f[j], true]; if (f[j].code === me) return [f[i], false]; met.add(i).add(j); } return [null, false];
+  }
   function stopSeek() { if (seek && net?.rk) net.set({ end: [net.gn, 'cancel'] }); seek = null; dropNet(); Online.offer(null); netUi(false); $('#ranksay').textContent = ''; }
   const playRival = () => { Sound.wake(); nick(); const e = Wallet.me.elo, l = RIVALS.map(b => [Math.abs(b.elo - e) + Math.random() * 160, b]).sort((a, b) => a[0] - b[0]); if (seek) stopSeek(); guard(() => begin(null, { rk: l[0][1] })); };
   $('#rankfind').onclick = () => guard(findMatch); $('#rankbot').onclick = $('#rankbot2').onclick = playRival; $('#rankstop').onclick = stopSeek; $('#rankback').onclick = () => { stopSeek(); show('menu'); };
@@ -750,7 +757,7 @@
   let lobbyOff = null, askedAway = false; const ses = { get() { try { return JSON.parse(sessionStorage.getItem('duelchess.net')); } catch (e) { return null; } }, set(v) { try { v ? sessionStorage.setItem('duelchess.net', JSON.stringify(v)) : sessionStorage.removeItem('duelchess.net'); } catch (e) {} } };
   const tag = () => net.gn * 1000 + G.ply, say = t => $('#netsay').textContent = t;
   function netSave() { if (net) ses.set({ code: net.code, host: net.host, side0: net.side0, gn: net.gn, cid: net.cid, opp: net.opp, mv: net.mv, fr: net.fr, rk: rk && net.rk ? rk : null, now: snap() }); }
-  function listen() { if (!lobbyOff) lobbyOff = Online.lobby.onPeers(() => view === 'online' && lobbyDraw(), () => { lobbyOff = null; Online.going = null; if (seek) stopSeek(); $('#ranksay').textContent = 'The connection dropped. Try again.'; say('The connection dropped. Go back to the menu and open this again.'); }); }
+  function listen() { if (!lobbyOff) lobbyOff = Online.lobby.onPeers(() => view === 'online' ? lobbyDraw() : seekTick(), () => { lobbyOff = null; Online.going = null; if (seek) stopSeek(); $('#ranksay').textContent = 'The connection dropped. Try again.'; say('The connection dropped. Go back to the menu and open this again.'); }); }
   async function openLobby() {
     $('#nick').value = Wallet.me.nick; $('#rejoin').hidden = !ses.get(); netUi(false); say('Connecting…'); const k = await Online.connect(); if (view !== 'online') return;
     $('#netmain').hidden = !k; $('#gamesbox').hidden = k === 'peer'; say(k === 'peer' ? 'Create a game and send your friend the link. It opens the game and joins you straight away.' : k === 'room' ? 'Create a game and send your friend its code, or pick one from the list. They need to have this page open too.' : k ? 'This copy only links tabs on this computer. To play someone on another computer, you both need to open the online version.' : 'Online play is not available here. Open the game from its claude.ai link while signed in, then try again.');
@@ -779,7 +786,7 @@
     if (S.open !== goal.open) o.seen = {}; S.open = goal.open; S.half = goal.half; o.S = Chess.pack(S); return o;
   }
   function netBegin(now, was) { net.on = true; net.back = !!now;
-    Online.offer(null); seek = null; if (net.rk) net.set({ elo: Wallet.me.elo }); const vs = net.rk ? was || { net: 1, n: net.nickname, elo: num(net.partner.elo, MINELO, 4000) || MINELO } : null; cfg.opp = 'net'; cfg.side = net.side0 ^ net.gn & 1; askedAway = false; net.ended = false; if (!now) net.mv = null; net.set({ gn: net.gn, mv: net.mv, end: null, fin: null, rm: null, d: null, rdy: null, in: null });
+    Online.offer(null); seek = null; if (net.rk) net.set({ elo: Wallet.me.elo }); if (net.rk && document.hidden) document.title = 'Match found! Duel chess'; const vs = net.rk ? was || { net: 1, n: net.nickname, elo: num(net.partner.elo, MINELO, 4000) || MINELO } : null; cfg.opp = 'net'; cfg.side = net.side0 ^ net.gn & 1; askedAway = false; net.ended = false; if (!now) net.mv = null; net.set({ gn: net.gn, mv: net.mv, end: null, fin: null, rm: null, d: null, rdy: null, in: null });
     if (now) { const st = net.partner.st, S = st && num(st.g) > net.gn * 1000 + now.ply && unpackS(st); if (S) now = catchUp(now, S, num(st.g) - net.gn * 1000 - now.ply); }
     begin(now && { cfg: { opp: 'net', side: cfg.side }, now, hist: [], rk: vs }, { rk: vs }); Sound.play('horn'); netPush();
   }
@@ -844,10 +851,10 @@
   }
   /* A page nobody can see is not drawn at all, and everything here used to stop with it. A small clock on the side keeps going what should not wait: an online fight, the computer's move, pieces on their way.
      A fight against the computer is paused instead. */
-  let beat = null, last = 0;
-  const unseen = () => { const t = performance.now(); let d = Math.min(.6, (t - last) / 1000); last = t; if (!document.hidden || view !== 'play' || (arena.on && !arena.net && arena.mode !== 'watch')) return; for (; d > .001; d -= .1) tick(Math.min(.1, d)); };
+  let beat = null, last = 0, ran = 0;
+  const unseen = () => { const t = performance.now(); if (document.hidden && (seek || net) && t - ran > 300) { ran = t; netTick(); seekTick(); } let d = Math.min(.6, (t - last) / 1000); last = t; if (!document.hidden || view !== 'play' || (arena.on && !arena.net && arena.mode !== 'watch')) return; for (; d > .001; d -= .1) tick(Math.min(.1, d)); };
   document.addEventListener('visibilitychange', () => {
-    beat?.terminate(); beat = null; if (!document.hidden) { prev = performance.now(); n = Math.min(n, 41); slow = 0; return; }
+    beat?.terminate(); beat = null; if (!document.hidden) { document.title = 'Duel chess'; prev = performance.now(); n = Math.min(n, 41); slow = 0; return; }
     if (arena.on && arena.live && !arena.net && !arena.rep && !arena.D.over && !arena.paused && arena.mode !== 'watch' && $('#dialog').hidden) pause();
     try { const u = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 40)'], { type: 'text/javascript' })); beat = new Worker(u); URL.revokeObjectURL(u); last = performance.now(); beat.onmessage = unseen; } catch (e) { beat = null; }
   });

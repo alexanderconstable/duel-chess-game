@@ -24,7 +24,7 @@ Opened from claude.ai, the game signs you in with your Claude account and saves 
 
 ## Play with friends
 
-Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them. Ranked games on such a site are against computer rivals.
+Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them. **Ranked** finds other players the same way: the first one looking for a match keeps the list and the others join it, so it needs no server. The leaderboard shows other people only once accounts are switched on.
 
 On your own computer (localhost) online play only links tabs of the same browser.
 
