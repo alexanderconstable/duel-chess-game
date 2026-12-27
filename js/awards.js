@@ -38,7 +38,7 @@ const Awards = {
   add(k, n = 1) { const S = Wallet.me.stat; S[k] = Math.min(1e7, (S[k] || 0) + n); },
   /* Hand out whatever has been reached. Gives the new ones. */
   check() {
-    const M = Wallet.me, won = ALLAWARDS.filter(a => !M.got.includes(a.id) && this.count(a) >= a.goal); if (!won.length) return won;
+    if (Wallet.away) return []; const M = Wallet.me, won = ALLAWARDS.filter(a => !M.got.includes(a.id) && this.count(a) >= a.goal); if (!won.length) return won;
     for (const a of won) { M.got.push(a.id); M.gems += a.gems; } this.show(won); Wallet.save(); return won.concat(this.check()); // the last one may follow from these
   },
   /* A fight against Master begins. Its winning runs are put aside until it is won, so walking out in the middle ends them. */

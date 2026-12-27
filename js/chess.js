@@ -6,7 +6,7 @@
    A king that is alone, or has been opened (S.open: 1 white's, 2 black's), can be attacked by any piece from anywhere. */
 function ChessCore() {
   const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
-  const KN = [33, 31, 18, 14, -33, -31, -18, -14], DI = [17, 15, -17, -15], OR = [16, 1, -16, -1], ALL = [...DI, ...OR];
+  const KN = [33, 31, 18, 14, -33, -31, -18, -14], DI = [17, 15, -17, -15], OR = [16, 1, -16, -1], ALL = [...DI, ...OR], HOP = [...ALL, ...KN];
   const mv = (f, t, fl = 0, pr = 0) => f | t << 7 | fl << 14 | pr << 17;
   const from = m => m & 127, to = m => m >> 7 & 127, flag = m => m >> 14 & 7, promo = m => m >> 17 & 7;
 
@@ -15,7 +15,7 @@ function ChessCore() {
     for (let f = 0; f < 8; f++) { b[f] = back[f]; b[16 + f] = P; b[96 + f] = P | 8; b[112 + f] = back[f] | 8; }
     return { b, side: 0, castle: 15, ep: -1, half: 0, k: [4, 116] };
   }
-  const clone = S => ({ b: new Uint8Array(S.b), side: S.side, castle: S.castle, ep: S.ep, half: S.half, k: [...S.k], flag: S.flag | 0, prize: S.prize | 0, open: S.open | 0, h1: S.h1 | 0, h2: S.h2 | 0 });
+  const clone = S => ({ b: new Uint8Array(S.b), side: S.side, castle: S.castle, ep: S.ep, half: S.half, k: [...S.k], flag: S.flag | 0, prize: S.prize | 0, open: S.open | 0, hop: S.hop | 0, h1: S.h1 | 0, h2: S.h2 | 0 });
   const pack = S => ({ ...S, b: [...S.b], k: [...S.k] });
   const key = S => S.b.join('') + S.side + '/' + S.castle + '/' + S.ep;
 
@@ -29,7 +29,7 @@ function ChessCore() {
   function attacked(S, s, by) {
     const b = S.b, c = by << 3, d = by ? 16 : -16;
     for (const x of [-1, 1]) { const q = s + d + x; if (!(q & 0x88) && b[q] === (P | c)) return true; }
-    for (let i = 0; i < 8; i++) { const q = s + KN[i]; if (!(q & 0x88) && b[q] === (N | c)) return true; }
+    for (let i = 0; i < 8; i++) { const q = s + KN[i]; if (!(q & 0x88) && (b[q] === (N | c) || (b[q] === (K | c) && S.hop >> by & 1))) return true; }
     for (let i = 0; i < 8; i++) {
       const st = ALL[i], line = i < 4 ? B : R;
       for (let q = s + st, n = 0; !(q & 0x88); q += st, n++) {
@@ -60,7 +60,7 @@ function ChessCore() {
           if (b[x]) { if ((b[x] & 8) !== me && b[x] !== 7) add(x); } else if (x === S.ep) out.push(mv(s, x, 1));
         }
       } else if (t === N || t === K) {
-        for (const d of t === N ? KN : ALL) {
+        for (const d of t === N ? KN : S.hop >> S.side & 1 ? HOP : ALL) { // hop: this side's king can also jump like a knight (1 white's, 2 black's)
           const q = s + d; if (q & 0x88) continue;
           if (b[q] ? (b[q] & 8) !== me && b[q] !== 7 : !caps) out.push(mv(s, q));
         }

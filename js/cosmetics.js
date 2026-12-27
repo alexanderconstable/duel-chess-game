@@ -110,6 +110,10 @@ const FRESH = () => ({ gv: 1, coins: 0, gems: 0, army: [...START], field: fieldO
 const AUTOGOLD = [0, 150, 280, 220, 280, 550, 480]; // what auto fire costs for each kind of piece
 /* ---------- each player's purse and wardrobe ---------- */
 const Wallet = {
+  /* away: the Spring test, while its gold and army stand in for the real ones (see spring.js). whole is always the real save. */
+  away: null, get whole() { return this.away ? { ...this.me, ...this.away.stash } : this.me; }, get cap() { return this.away ? this.away.cap : ARMYMAX; },
+  /* The real things come back for a moment, because the whole save is about to be replaced. */
+  aside() { const A = this.away; if (A) { A.leave(); queueMicrotask(() => { A.enter(); this.changed(); }); } },
   me: FRESH(), ladder: null, uid: '', doc: null, saving: false, dirty: false, changed: () => {},
   clean(o) { // things once bought for the whole army now belong to each kind of piece
     const list = Array.isArray(o?.own) ? o.own.flatMap(x => { const [k, i, t] = String(x).replace(WASTRAIL, 'trail.$1').split('.'); return !own(SHOP, k) || !own(SHOP[k].items, i) ? [] : !PERPIECE[k] ? [k + '.' + i] : +t >= 1 && +t <= 6 ? [`${k}.${i}.${+t}`] : [1, 2, 3, 4, 5, 6].map(q => `${k}.${i}.${q}`); }) : [], worn = (k, m, old) => Object.fromEntries([1, 2, 3, 4, 5, 6].map(t => [t, m?.[t] || old]).filter(([t, i]) => typeof i === 'string' && own(SHOP[k].items, i) && list.includes(`${k}.${i}.${t}`))), eq = cleanLook(o?.eq); delete eq.kos; eq.ko = PLAIN.ko; for (const k in eq) if (SHOP[k].items[eq[k]].p && !list.includes(k + '.' + eq[k])) eq[k] = PLAIN[k]; const { back, ...rest } = this.progress(o); return { stat: Object.fromEntries(Object.entries(o?.stat && typeof o.stat === 'object' ? o.stat : {}).filter(([k, v]) => /^[a-z]{2,8}\d?$/.test(k) && v > 0).slice(0, 60).map(([k, v]) => [k, Math.min(1e7, Math.floor(+v))])), got: ALLAWARDS.map(a => a.id).filter(i => Array.isArray(o?.got) && o.got.includes(i)), gv: 1, gems: Math.max(0, Math.min(1e5, Math.floor(+o?.gems || 0))), tut: o?.tut || o?.stars?.length ? 1 : 0, auto: Object.fromEntries([1, 2, 3, 4, 5, 6].filter(t => o?.auto?.[t]).map(t => [t, 1])), sights: worn('sight', o?.sights), kos: worn('ko', o?.kos, o?.eq?.ko), coins: Math.max(0, Math.min(1e6, Math.floor(+o?.coins || 0) - (o?.gv ? 0 : 200) + back)), /* before gv, everyone was given 200 */ own: [...new Set(list)], eq, nick: String(o?.nick || '').slice(0, 18), t: +o?.t || 0, owner: String(o?.owner || '').slice(0, 90), base: +o?.base || 0, ...(o?.test ? { test: 1 } : {}), ...rest }; },
@@ -130,14 +134,14 @@ const Wallet = {
   /* Put this browser's save and the account's side by side, and settle which one goes on. */
   async meet() {
     const spot = this.spot, s = await Promise.race([this.spot.get(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000))]), cached = !!s.metadata?.fromCache; if (spot !== this.spot) return; if (cached && !s.exists) return this.later();
-    if (this.me.owner && this.me.owner !== this.uid) { try { localStorage.setItem('duelchess.wallet.' + this.me.owner, JSON.stringify(this.me)); } catch (e) {} this.me = FRESH(); const k = 'duelchess.wallet.' + this.uid; try { const o = JSON.parse(localStorage.getItem(k)); if (o) this.me = this.clean(o); localStorage.removeItem(k); } catch (e) {} } // someone else played here: their save waits for them, and one that waited for this player comes back
+    this.aside(); if (this.me.owner && this.me.owner !== this.uid) { try { localStorage.setItem('duelchess.wallet.' + this.me.owner, JSON.stringify(this.me)); } catch (e) {} this.me = FRESH(); const k = 'duelchess.wallet.' + this.uid; try { const o = JSON.parse(localStorage.getItem(k)); if (o) this.me = this.clean(o); localStorage.removeItem(k); } catch (e) {} } // someone else played here: their save waits for them, and one that waited for this player comes back
     if (!s.exists) { this.me.owner = this.uid; return this.settle(); }
     const D = s.data(), t = +D.t || 0, R = Object.assign(this.clean(D), { owner: this.uid, base: t }); if (t === this.me.base || (cached && t < this.me.base)) { this.me.owner = this.uid; return this.settle(); }
     const same = o => JSON.stringify({ ...o, t: 0, base: 0, owner: '', nick: '' }); if (same(this.me) === same(R) || !this.begun(this.me) || this.me.t === t || (this.me.base && this.me.t <= this.me.base)) { this.me = R; return this.settle(); }
     this.other = R; this.tell('clash'); this.ask(this.me, R);
   },
   /* The player chose: the account's save, or the one in this browser. */
-  pick(theirs) { const R = this.other; if (!R) return; this.other = null; try { localStorage.setItem('duelchess.before', JSON.stringify(theirs ? this.me : R)); } catch (e) {} if (theirs) this.me = R; else { this.me.owner = this.uid; this.me.base = R.t; this.me.t = Date.now(); } this.settle(); },
+  pick(theirs) { const R = this.other; if (!R) return; this.aside(); this.other = null; try { localStorage.setItem('duelchess.before', JSON.stringify(theirs ? this.me : R)); } catch (e) {} if (theirs) this.me = R; else { this.me.owner = this.uid; this.me.base = R.t; this.me.t = Date.now(); } this.settle(); },
   settle() { this.doc = this.spot; this.savedAt = this.me.base; this.local(); this.tell('on'); if (this.me.t && this.me.t !== this.me.base) this.push(); this.post(); },
   /* Nobody is signed in any more. */
   out() { clearTimeout(this.retry); clearTimeout(this.repost); clearTimeout(this.soon); this.soon = 0; this.uid = ''; this.spot = this.doc = this.other = null; this.dirty = false; this.tell('off'); },
@@ -146,16 +150,16 @@ const Wallet = {
   gone() { try { localStorage.removeItem('duelchess.before'); localStorage.removeItem('duelchess.wallet.' + this.uid); } catch (e) {} this.me = FRESH(); this.local(); this.out(); },
   later() { if (Login.on && !window.claude?.use && !Login.me) return this.out(); this.tell('error'); clearTimeout(this.retry); this.retry = setTimeout(() => this.doc ? this.push() : this.spot ? this.meet().catch(() => this.later()) : this.remote(), 30000); },
   /* Back on this page after a while: pick up what was played on another computer, if nothing here is waiting to be saved. */
-  async again() { if (!this.doc || this.cloud !== 'on' || this.saving || this.soon || this.me.t !== this.me.base || !this.idle()) return; try { const s = await this.doc.get(), t = s.exists && +s.data().t; if (t && !s.metadata?.fromCache && t !== this.me.base && this.me.t === this.me.base && this.idle()) { this.me = Object.assign(this.clean(s.data()), { owner: this.uid, base: t }); this.savedAt = t; this.local(); this.changed(); } } catch (e) {} },
-  local() { try { localStorage.setItem('duelchess.wallet', JSON.stringify(this.me)); } catch (e) {} },
+  async again() { if (this.away || !this.doc || this.cloud !== 'on' || this.saving || this.soon || this.me.t !== this.me.base || !this.idle()) return; try { const s = await this.doc.get(), t = s.exists && +s.data().t; if (t && !s.metadata?.fromCache && t !== this.me.base && this.me.t === this.me.base && this.idle()) { this.me = Object.assign(this.clean(s.data()), { owner: this.uid, base: t }); this.savedAt = t; this.local(); this.changed(); } } catch (e) {} },
+  local() { try { localStorage.setItem('duelchess.wallet', JSON.stringify(this.whole)); } catch (e) {} },
   async push() {
     if (!this.doc) return; this.dirty = true; if (this.saving) return; this.saving = true; let ok = true; const doc = this.doc;
-    try { while (this.dirty) { this.dirty = false; const { base, owner, ...o } = this.me; await doc.set(JSON.parse(JSON.stringify(o))); if (doc !== this.doc) break; this.me.base = this.savedAt = o.t; this.local(); } } catch (e) { ok = e.code || false; }
+    try { while (this.dirty) { this.dirty = false; const { base, owner, ...o } = this.whole; await doc.set(JSON.parse(JSON.stringify(o))); if (doc !== this.doc) break; this.me.base = this.savedAt = o.t; this.local(); } } catch (e) { ok = e.code || false; }
     this.saving = false; if (doc !== this.doc) return; if (ok === 'changed') { this.doc = null; return this.meet().catch(() => this.later()); } /* played on another computer meanwhile */ if (ok !== true) this.later(); else if (this.cloud !== 'on') this.tell('on'); else this.drawn?.();
   },
   /* A save as a line of text, to carry between copies of the game that share no account. */
   async code() {
-    const { base, owner, t, ...o } = this.me, raw = new TextEncoder().encode(JSON.stringify(o)), text = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+    const { base, owner, t, ...o } = this.whole, raw = new TextEncoder().encode(JSON.stringify(o)), text = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
     try { return 'DUEL1.' + text(new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())); } catch (e) { return 'DUEL0.' + text(raw); }
   },
   async decode(s) {
@@ -180,7 +184,7 @@ const Wallet = {
   /* Carry on from another save. The one it replaces is kept once in this browser. */
   adopt(o) { const b = this.before(); if (!this.me.test || !b || b.test || b.t === o.t) try { localStorage.setItem('duelchess.before', JSON.stringify(this.me)); } catch (e) {} /* a test save never pushes out the real one that is being kept */ const { owner, base } = this.me; this.me = Object.assign(o, { owner, base }); this.save(); this.flush(); this.post(); },
   /* Saved on this computer at once. The copy that follows you to other computers goes up a little later, so a round of shopping is one upload. */
-  save() { this.me.t = Date.now(); this.local(); if (this.doc) this.soon = this.soon || setTimeout(() => this.flush(), 12000); this.changed(); },
+  save() { this.me.t = Date.now(); this.away?.save(); this.local(); if (this.doc) this.soon = this.soon || setTimeout(() => this.flush(), 12000); this.changed(); },
   flush() { if (!this.soon) return; clearTimeout(this.soon); this.soon = 0; this.push(); },
   /* t: which kind of piece, for the things that are bought piece by piece. */
   tag(k, i, t) { return k + '.' + i + (PERPIECE[k] ? '.' + t : ''); },
@@ -195,17 +199,17 @@ const Wallet = {
   get size() { return this.me.army.slice(1, 6).reduce((a, b) => a + b); },
   /* Each further piece of a kind costs much more than the last. */
   worth(t, n) { return Math.round([0, 30, 130, 140, 220, 480][t] * [0, 1.28, 1.7, 1.7, 1.7, 1.9][t] ** n / 5) * 5; },
-  cost(t) { const n = this.me.army[t]; return n >= MOST[t] || this.size >= ARMYMAX ? 0 : this.worth(t, n); },
+  cost(t) { const n = this.me.army[t]; return n >= MOST[t] || this.size >= this.cap || (this.away && !this.away.has(t)) ? 0 : this.worth(t, n); },
   recruit(t) { // gives the square the new piece lands on
     const p = this.cost(t), F = this.me.field; if (!p || !this.can(p)) return -1; this.me.coins -= p; const want = [[], [8, 15, 12, 11, 13, 9, 14, 10], [1, 6], [2, 5], [0, 7], [3]][t], rest = t === 1 ? [16, 23, 19, 20] : [3, 2, 5, 1, 6, 0, 7, 10, 14, 13, 9, 11, 12, 15, 8], at = [...want, ...rest, ...F.keys()].find(q => !F[q]); F[at] = t; this.me.army = countOf(F); this.save(); return at; },
-  move(a, b) { const F = this.me.field; [F[a], F[b]] = [F[b], F[a]]; this.save(); },
-  arrange() { this.me.field = fieldOf(this.me.army); this.save(); },
+  move(a, b) { const F = this.me.field; [F[a], F[b]] = [F[b], F[a]]; this.away?.moved(a, b); this.save(); },
+  arrange() { const was = this.me.field; this.me.field = fieldOf(this.me.army); this.away?.tidy(was); this.save(); },
   refund(t) { return Math.round(this.worth(t, this.me.army[t] - 1) / 2); },
-  dismiss(q) { const F = this.me.field, t = F[q]; if (!t || t === 6 || this.size < 2) return 0; const p = this.refund(t); F[q] = 0; this.me.army = countOf(F); this.me.coins += p; this.save(); return t; },
+  dismiss(q) { const F = this.me.field, t = F[q]; if (!t || t === 6 || this.size < 2) return 0; const p = this.refund(t); F[q] = 0; this.away?.gone(q); this.me.army = countOf(F); this.me.coins += p; this.save(); return t; },
   /* Gold pays for troop levels, gems for looks. */
   can(p) { return this.me.coins >= p; },
   /* The upgrade tree of a kind of piece: what the next step of a circle costs (0 when it is full or still locked), buying it, how many can be paid for now, and starting the tree over for most of its gold. */
-  price(t, id) { const q = this.me.troops[t]; return treeOpen(q, id) ? Ascend.price(stepCost(keyOf(t, q), id, q.n[id] || 0)) : 0; },
+  price(t, id) { const q = this.me.troops[t]; return treeOpen(q, id) && !this.away?.why(t, id) ? Ascend.price(stepCost(keyOf(t, q), id, q.n[id] || 0)) : 0; },
   upgrade(t, id) { const p = this.price(t, id), q = this.me.troops[t]; if (!p || !this.can(p)) return false; this.me.coins -= p; this.me.troops[t] = grown(keyOf(t, q), { ...q.n, [id]: (q.n[id] || 0) + 1 }); this.save(); return true; },
   /* The second weapon: bought once, then swapped freely. Each weapon keeps the tree that was grown for it. */
   buyArm(t) { const p = ARMS[t].price; if (this.me.arms[t] || !this.can(p)) return false; this.me.coins -= p; this.me.arms[t] = 1; this.me.spare[t] = grown(t + ALT); this.swap(t); return true; },
@@ -221,4 +225,4 @@ const Wallet = {
   async top() { if (!this.ladder) return null; if (this.topAt && Date.now() - this.topAt < 180000) return this.topL; try { const s = await this.ladder.collection('ladder').orderBy('elo', 'desc').limit(50).get(); this.topAt = Date.now(); return this.topL = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { return this.topL || null; } },
   earn(n, g = 0) { this.me.coins += n; this.me.gems += g; this.save(); }
 };
-Wallet.load(); addEventListener('storage', e => { if (e.key !== 'duelchess.wallet' || !e.newValue) return; try { const o = Wallet.clean(JSON.parse(e.newValue)); if (o.t > Wallet.me.t && o.owner === Wallet.me.owner) { Wallet.me = o; Wallet.changed(); } } catch (x) {} }); addEventListener('pagehide', () => Wallet.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden) Wallet.flush(); else Wallet.again(); });
+Wallet.load(); addEventListener('storage', e => { if (e.key !== 'duelchess.wallet' || !e.newValue) return; try { const o = Wallet.clean(JSON.parse(e.newValue)); if (o.t > Wallet.me.t && o.owner === Wallet.me.owner) { Wallet.aside(); Wallet.me = o; Wallet.changed(); } } catch (x) {} }); addEventListener('pagehide', () => Wallet.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden) Wallet.flush(); else Wallet.again(); });

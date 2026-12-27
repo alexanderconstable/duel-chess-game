@@ -31,9 +31,10 @@ const MAXLV = 100, HPUP = .006, DMGUP = .006, ARMUP = .0018, NONE = { p: {}, a: 
 const foeSkill = l => Math.max(0, Math.floor(l < 40 ? l - 10 : l < 100 ? 30 + (l - 40) * .42 : 55 + (l - 100) * .5));
 /* The royal court: a king draws strength from every other piece still standing on its side, so its army has to fall before it does. */
 const COURT_HP = .03, COURT_DMG = .015, courtOf = (b, side) => { let n = 0; for (let s = 0; s < 128; s++) if (!(s & 0x88) && b[s] && b[s] !== 7 && b[s] >> 3 === side && (b[s] & 7) !== 6) n++; return n; };
+const twice = () => typeof Wallet !== 'undefined' && Wallet.away ? 2 : 1; // in Spring there are few levels, so each counts double
 const troop = (t, lv = 1, court = 0) => {
-  const plain = typeof lv === 'number' ? lv : lv?.foe, q = plain ? { ...tracksOf(plain), s: foeSkill(plain), alt: lv.alt } : tracksOf(lv), B = LOADOUT[t], W = q.alt && ARMS[t], key = W ? t + ALT : t, L = W ? { ...B, gun: W.gun, note: W.note } : B, K = q.s < 1 ? { p: {}, a: NONE.a } : skillsOf(key, q.s, q.k), p = K.p, X = q.x || {}, C = t === 6 ? court : 0, dm = (1 + DMGUP * (q.w - 1)) * (1 + COURT_DMG * C) * (1 + (q.bl?.d || 0)); /* bl: blessings, see ascend.js */
-  for (const k in X) p[k] = (p[k] || 0) + X[k]; for (const k in W?.fx) p[k] = (p[k] || 0) + W.fx[k]; return { ...L, key, alt: W ? 1 : 0, near: W?.near || 0, dm, spark: !!q.bl?.spark, court: C, ab: p, act: K.a, arm: ARMUP * (q.a - 1), hp: Math.round(L.hp * (1 + HPUP * (q.h - 1)) * (1 + (p.hp || 0)) * (1 + COURT_HP * C) * (1 + (q.bl?.h || 0))), spd: L.spd * (1 + (p.spd || 0)), gun: { ...L.gun, dmg: L.gun.dmg * dm, rate: L.gun.rate * (1 + (p.rate || 0)), n: L.gun.n + (p.pellets || 0) } };
+  const plain = typeof lv === 'number' ? lv : lv?.foe, q = plain ? { ...tracksOf(plain), s: foeSkill(plain), alt: lv.alt, x: lv.x } : tracksOf(lv), U = twice(), B = LOADOUT[t], W = q.alt && ARMS[t], key = W ? t + ALT : t, L = W ? { ...B, gun: W.gun, note: W.note } : B, K = q.s < 1 ? { p: {}, a: NONE.a } : skillsOf(key, q.s, q.k), p = K.p, X = q.x || {}, C = t === 6 ? court : 0, dm = (1 + DMGUP * U * (q.w - 1)) * (1 + COURT_DMG * C) * (1 + (q.bl?.d || 0)); /* bl: blessings, see ascend.js */
+  for (const k in X) p[k] = (p[k] || 0) + X[k]; for (const k in W?.fx) p[k] = (p[k] || 0) + W.fx[k]; return { ...L, key, alt: W ? 1 : 0, near: W?.near || 0, dm, spark: !!q.bl?.spark, court: C, ab: p, act: K.a, arm: ARMUP * U * (q.a - 1), hp: Math.round(L.hp * (1 + HPUP * U * (q.h - 1)) * (1 + (p.hp || 0)) * (1 + COURT_HP * C) * (1 + (q.bl?.h || 0))), spd: L.spd * (1 + (p.spd || 0)), gun: { ...L.gun, dmg: L.gun.dmg * dm, rate: L.gun.rate * (1 + (p.rate || 0)), n: L.gun.n + (p.pellets || 0) } };
 };
 /* On the board the piece that attacks does a little more damage. EDGE is what that is worth, in log-odds: an even fight becomes 55 to 45. */
 const ATTACK = .07, EDGE = .2;
@@ -46,7 +47,7 @@ const ODDS = [[],
   [0, .99, .99, .75, .84, .50, .18],
   [0, .99, .99, .90, .95, .82, .50]].map(r => r.map(p => p && 1 / (1 + (1 - p) / p * Math.exp(-EDGE))));
 const LVEDGE = .075; // how far one troop level shifts the odds (log-odds). What a king's court is worth is in chess.js, which counts the pieces
-const levelOdds = (a, d, la = 1, ld = 1) => { la = levelOf(la); ld = levelOf(ld); const p = Math.max(.01, Math.min(.99, ODDS[a][d])); return la === ld ? ODDS[a][d] : 1 / (1 + (1 - p) / p * Math.exp(-LVEDGE * (la - ld))); };
+const levelOdds = (a, d, la = 1, ld = 1) => { la = levelOf(la); ld = levelOf(ld); const p = Math.max(.01, Math.min(.99, ODDS[a][d])); return la === ld ? ODDS[a][d] : 1 / (1 + (1 - p) / p * Math.exp(-LVEDGE * twice() * (la - ld))); };
 
 const ROOM = 39, SPAWN = 33, NEAR = 18, DUEL_TIME = 90, DASH_CD = 1.8, DASH_LEN = .22, VEIL = .75; // half size of the walkable floor. VEIL: how long the queen is unseen after a blink; shooting does not end it
 const STEP = .55, GRAV = 26, CLIMB = 5, LEAPV = 12, HIGH = .15; // the highest step a fighter walks up, falling, climbing, the knight's jump, and the extra damage from above
@@ -210,7 +211,7 @@ class Duel {
     if (f.mode === 'dash') { const v = f.leap ? 15 : 22; tx = f.dx * v; tz = f.dz * v; grip = 50; if (f.leap ? f.mt > .2 && !f.air || f.mt > 1.7 : f.mt >= DASH_LEN) { f.mode = 'idle'; f.mt = 0; if (f.leap) { const w = f.leap; f.leap = null; this.boom(f.x, f.y + .3, f.z, w.r, w.dmg * f.s.dm, f.i, true); } } }
     else if (f.mode === 'idle') {
       f.scope = !!inp.scope; const l = Math.hypot(inp.mx, inp.mz), k = (l > 1 ? 1 / l : 1) * f.s.spd * (f.scope && !ab.glide ? .5 : 1) * (1 + (B ? B.spd : 0) + (f.chase > 0 ? ab.chase : 0)) * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 - LEANSLOW * Math.abs(f.lean)); tx = inp.mx * k; tz = inp.mz * k;
-      if (B && B.dashes) f.dash = 0; if (inp.use) this.power(f, foe, inp.use - 1, inp);
+      if (B && B.dashes) f.dash = 0; if (inp.use === 4) this.sealUse(f, foe); else if (inp.use) this.power(f, foe, inp.use - 1, inp);
       if (inp.dash && f.mode === 'idle' && f.dash <= (ab.twice ? cd : 0)) {
         [f.dx, f.dz] = l > .2 ? [inp.mx / l, inp.mz / l] : [Math.sin(f.a), Math.cos(f.a)];
         f.mode = 'dash'; f.mt = 0; f.dash += cd; f.inv = DASH_LEN; if (ab.roll) { f.boost = 1.2; f.boostBy = ab.roll; } this.ev.push({ k: 'dash', i: f.i, x: f.x, y: f.y, z: f.z });
@@ -272,7 +273,7 @@ class Duel {
   /* ---------- damage and abilities ---------- */
   /* Everything that hurts comes through here. shot: a bullet, which also carries the shooter's on-hit effects. */
   harm(foe, dmg, by, at, shot) {
-    if (this.over || foe.mode === 'dead') return; const me = this.f[by], A = me.s.ab, F = foe.s.ab, d = Math.hypot(foe.x - me.x, foe.z - me.z);
+    if (this.over || foe.mode === 'dead') return; const me = this.f[by], A = me.s.ab, F = foe.s.ab, d = Math.hypot(foe.x - me.x, foe.z - me.z); if (this.firstHit && shot) { this.firstHit = false; dmg *= 2; }
     if (!at.raw) {
       let m = 1 + (by ? 0 : this.edge) + (me.buff ? me.buff.dmg : 0) + (foe.mark > 0 ? foe.markBy : 0) + (me.boost > 0 ? me.boostBy : 0) + (A.ramp || 0) * me.heat; if (A.under && LOADOUT[foe.t].hp * dps(LOADOUT[foe.t].gun) > LOADOUT[me.t].hp * dps(LOADOUT[me.t].gun)) m += A.under;
       if (A.close && d < 10) m += A.close; if (A.far && d > 18) m += A.far; if (A.finish && foe.hp < foe.max * .35) m += A.finish; if (A.last && me.hp < me.max * .4) m += A.last; if (A.flank && Math.cos(foe.a) * (me.z - foe.z) + Math.sin(foe.a) * (me.x - foe.x) < .35 * d) m += A.flank; if (me.y - foe.y > 1.2) m += HIGH;
@@ -370,7 +371,7 @@ class Duel {
   }
   /* Grenades in flight, falling shells, raised walls and guards. */
   extras(dt) {
-    this.hazards(dt); if (this.boss) this.bossing(dt);
+    this.hazards(dt); if (this.boss) this.bossing(dt); if (this.sp?.seal) this.sealing(dt);
     if (this.mod === 'hail' && !this.over && (this.rock = (this.rock ?? 2.5) - dt) <= 0) { this.rock = 1.15; const i = this.rocks = (this.rocks || 0) ^ 1, q = this.f[i], r = () => (Math.random() - .5) * 8; this.drop(i ^ 1, q.x + q.vx * .5 + r(), q.z + q.vz * .5 + r(), { r: 2.9, dmg: q.max * .17 }); }
     if (this.bombs.length) this.bombs = this.bombs.filter(b => { b.t += dt; b.vy -= 26 * dt; const o = this.f[1 - b.o], dx = b.vx * dt, dy = b.vy * dt, dz = b.vz * dt, t = this.cast(b.x, b.y, b.z, dx, dy, dz), near = Math.hypot(o.x - b.x, o.z - b.z) < o.s.rad + .5 && b.y < o.y + o.s.tall + .3 && b.y > o.y - .3; if (t <= 1 || near || b.y + dy < .15 || Math.abs(b.x + dx) > ROOM + 1 || Math.abs(b.z + dz) > ROOM + 1) { const k = t <= 1 ? Math.max(0, t - .1) : 0; this.boom(b.x + dx * k, Math.max(.4, b.y + dy * k), b.z + dz * k, b.r, b.dmg, b.o); return false; } b.x += dx; b.y += dy; b.z += dz; return true; });
     if (this.strikes.length) this.strikes = this.strikes.filter(s => { if ((s.t -= dt) > 0) return true; if (s.lamp !== undefined) { this.lampLands(s); return false; } this.boom(s.x, s.y + .5, s.z, s.r, s.dmg, s.o, true); return false; });

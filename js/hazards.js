@@ -17,19 +17,19 @@ Object.assign(Duel.prototype, {
   dropLamp(n, by) { this.lamps[n] = 0; this.down.push(n); const [x, z, r] = LAMPS[n]; this.ev.push({ k: 'snap', n, x, y: LAMPY, z }); this.strikes.push({ id: ++this.id, o: by, x, z, y: this.top(x, z), t: LAMP.fall, lamp: n, r: r + 1.5 }); },
   lampLands(s) {
     this.ev.push({ k: 'crash', n: s.lamp, i: s.o, x: s.x, y: s.y, z: s.z, r: s.r }); if (this.over) return;
-    for (const f of this.f) { const d = Math.hypot(f.x - s.x, f.z - s.z) - f.s.rad; if (d > s.r || f.inv || Math.abs(f.y - s.y) > 3 || f.mode === 'dead') continue; const l = Math.hypot(f.x - s.x, f.z - s.z) || 1, k = 1 - .45 * Math.max(0, d) / s.r; f.vx += (f.x - s.x) / l * 6; f.vz += (f.z - s.z) / l * 6; this.harm(f, f.max * LAMP.dmg * k, 1 - f.i, { x: f.x, y: f.y + f.s.tall * .8, z: f.z, raw: true, lamp: s.o }); }
+    for (const f of this.f) { const d = Math.hypot(f.x - s.x, f.z - s.z) - f.s.rad; if (d > s.r || f.inv || f.i === this.safe || Math.abs(f.y - s.y) > 3 || f.mode === 'dead') continue; const l = Math.hypot(f.x - s.x, f.z - s.z) || 1, k = 1 - .45 * Math.max(0, d) / s.r; f.vx += (f.x - s.x) / l * 6; f.vz += (f.z - s.z) / l * 6; this.harm(f, f.max * LAMP.dmg * k, 1 - f.i, { x: f.x, y: f.y + f.s.tall * .8, z: f.z, raw: true, lamp: s.o }); }
     for (const G of this.guards) if (Math.hypot(G.x - s.x, G.z - s.z) < s.r) { G.hp = 0; G.t = 0; } for (const c of [...this.cover]) if (c.hp && gapTo(c, s.x, s.z) < s.r * .8 && this.cover.includes(c)) this.dent(c, 60, s.o); this.ignite(s.x, s.z, s.y, 2);
   },
   ignite(x, z, y = 0, max = 2.8) { if (!this.haz || this.fires.length >= FIRE.most || this.fires.some(q => Math.hypot(q.x - x, q.z - z) < 1.2)) return; this.fires.push({ id: ++this.id, x, z, y, r: .7, max, t: 0, bite: [0, 0], eat: 1 }); this.ev.push({ k: 'flare', x, y, z }); },
   hazards(dt) {
     if (!this.haz) return; if (this.fires.length) this.fires = this.fires.filter(q => {
       q.t += dt; q.r = Math.min(q.max, q.r + FIRE.grow * dt) * (q.t > FIRE.life - 1 ? .985 : 1);
-      for (const f of this.f) { q.bite[f.i] -= dt; if (this.over || f.inv || f.mode === 'dead' || Math.abs(f.y - q.y) > .9 || Math.hypot(f.x - q.x, f.z - q.z) > q.r + f.s.rad * .4 || q.bite[f.i] > 0) continue; for (const o of this.fires) o.bite[f.i] = .4; this.harm(f, f.max * FIRE.dps * .4, 1 - f.i, { x: f.x, y: f.y + .7, z: f.z, raw: true, quiet: true, fire: true }); }
+      for (const f of this.f) { q.bite[f.i] -= dt; if (this.over || f.inv || f.i === this.safe || f.mode === 'dead' || Math.abs(f.y - q.y) > .9 || Math.hypot(f.x - q.x, f.z - q.z) > q.r + f.s.rad * .4 || q.bite[f.i] > 0) continue; for (const o of this.fires) o.bite[f.i] = .4; this.harm(f, f.max * FIRE.dps * .4, 1 - f.i, { x: f.x, y: f.y + .7, z: f.z, raw: true, quiet: true, fire: true }); }
       if ((q.eat -= dt) <= 0) { q.eat = 1; for (const c of [...this.cover]) if (BURNS.has(c.kind) && c.hp && (c.b || 0) <= q.y + 1 && c.h > q.y && gapTo(c, q.x, q.z) < q.r + .3 && this.cover.includes(c)) { this.dent(c, FIRE.eat); if (!this.cover.includes(c)) this.ignite(c.x, c.z, c.b || 0, 2.4); } }
       return q.t < FIRE.life; });
     this.trapT = Math.max(0, this.trapT - dt); if (this.over || !this.traps.length) return;
     for (const f of this.f) {
-      const n = f.mode === 'dead' || f.y > .3 || this.trapT > 0 ? -1 : this.traps.findIndex(([x, z]) => Math.abs(f.x - x) < TRAP.half && Math.abs(f.z - z) < TRAP.half); if (n < 0) { f.trap = Math.max(0, (f.trap || 0) - dt * 2); continue; }
+      const n = f.mode === 'dead' || f.i === this.safe || f.y > .3 || this.trapT > 0 ? -1 : this.traps.findIndex(([x, z]) => Math.abs(f.x - x) < TRAP.half && Math.abs(f.z - z) < TRAP.half); if (n < 0) { f.trap = Math.max(0, (f.trap || 0) - dt * 2); continue; }
       const was = f.trap || 0; f.trap = was + dt; if (was < .12 && f.trap >= .12) this.ev.push({ k: 'creak', n, x: f.x, y: 0, z: f.z, i: f.i }); if (f.trap < TRAP.wait) continue;
       const [x, z] = this.traps[1 - n]; f.trap = 0; this.trapT = TRAP.shut; this.ev.push({ k: 'trap', n, i: f.i, x: f.x, y: 0, z: f.z, tx: x, tz: z }); f.x = x; f.z = z; f.y = 0; f.vx = f.vz = 0; f.vy = 7; f.air = true; f.inv = .35; if (f.mode === 'dash') { f.mode = 'idle'; f.leap = null; } const save = f.inv; f.inv = 0; this.harm(f, f.max * TRAP.dmg, 1 - f.i, { x, y: 1, z, raw: true }); f.inv = save;
     }

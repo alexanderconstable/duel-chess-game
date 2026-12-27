@@ -103,7 +103,7 @@ const goalIcon = k => art({ mate: 'crown', hunt: 'target', rout: 'finish', hold:
 /* The whole briefing for the map and the shop round. */
 function brief(st) {
   const [a, b] = goalText(st), tags = [st.kind !== 'mixed' && KINDS[st.kind], st.kind !== 'mirror' && st.army.reduce((a, b) => a + b) > 5 && FORMS[st.form], st.blocks.length && `${BLOCKN[st.w]} on the board`].filter(Boolean);
-  return `<p class="aim">${goalIcon(st.goal.k)}<b>${a}</b></p><p>${b}</p>${tags.length ? `<ul class="tags">${tags.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${st.mod ? `<p class="modline"><b>${MODS[st.mod].n}.</b> ${MODS[st.mod].t}</p>` : ''}${st.boss ? `<p class="modline bossline"><b>Boss king.</b> In a fight he ${bossOf(st).moves.map(m => BOSSMOVES[m].n[0].toLowerCase() + BOSSMOVES[m].n.slice(1)).join(', ').replace(/, ([^,]*)$/, ' and $1')}.${st.k === 99 ? ' He gets up again once.' : ''}</p>` : ''}`;
+  return `<p class="aim">${goalIcon(st.goal.k)}<b>${a}</b></p><p>${b}</p>${tags.length ? `<ul class="tags">${tags.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${st.mod ? `<p class="modline"><b>${MODS[st.mod].n}.</b> ${MODS[st.mod].t}</p>` : ''}${st.boss ? `<p class="modline bossline"><b>Boss king.</b> In a fight he ${(st.kit || bossOf(st)).moves.map(m => BOSSMOVES[m].n[0].toLowerCase() + BOSSMOVES[m].n.slice(1)).join(', ').replace(/, ([^,]*)$/, ' and $1')}.${st.k === 99 || st.kit?.second ? ' He gets up again once.' : ''}</p>` : ''}`;
 }
 /* The computer's view of the odds when the two sides have different troop levels. */
 const oddsTable = (mine, theirs) => { const t = (A, B) => ODDS.map((r, a) => a ? [0, 1, 2, 3, 4, 5, 6].map(d => d ? levelOdds(a, d, A[a], B[d]) : 0) : []); return { s: [t(mine, theirs), t(theirs, mine)] }; };

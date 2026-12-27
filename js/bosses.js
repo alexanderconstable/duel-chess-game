@@ -21,13 +21,13 @@ Object.assign(Duel.prototype, {
     const B = this.boss; if (this.darkT > 0 && (this.darkT -= dt) <= 0) this.ev.push({ k: 'dark', on: 0 }); if (this.iceT > 0) this.iceT -= dt; if (!B || this.over) return; const f = this.f[B.i], o = this.f[1 - B.i];
     this.rings = this.rings.filter(q => { q.r += q.v * dt; const d = Math.hypot(o.x - q.x, o.z - q.z); if (!q.hit && Math.abs(d - q.r) < .9) { q.hit = true; if (o.y < q.y + .7 && !o.air && !o.inv && o.mode !== 'dead') { this.harm(o, q.dmg, B.i, { x: o.x, y: o.y + 1, z: o.z }); this.chill(o, .5, 1.6); } } return q.r < 44; });
     if (B.rush) this.rush(f, o, B, dt);
-    if (B.next) { if ((B.wind -= dt) > 0) return; const m = B.next; B.next = ''; B.t = (f.hp < f.max * .5 || B.risen ? 3.4 : 5.6) + Math.random() * 1.2; if (f.mode === 'idle') this.move(m, f, o, B); return; }
+    if (B.next) { if ((B.wind -= dt) > 0) return; const m = B.next; B.next = ''; B.t = ((f.hp < f.max * .5 || B.risen ? 3.4 : 5.6) + Math.random() * 1.2) * (B.calm || 1); if (f.mode === 'idle') this.move(m, f, o, B); return; }
     if ((B.t -= dt) <= 0 && f.mode === 'idle' && !f.climb) { B.next = B.moves[B.at++ % B.moves.length]; B.wind = BOSSMOVES[B.next].wind; this.ev.push({ k: 'warn', i: B.i, of: B.next, x: f.x, y: f.y, z: f.z }); }
   },
   move(m, f, o, B) {
     const dm = f.s.dm, say = (of, more) => this.ev.push({ k: 'power', i: f.i, of, n: BOSSMOVES[m].n, x: f.x, y: f.y, z: f.z, ...more });
     if (m === 'pack') { const n = this.guards.filter(g => g.o === f.i && g.kind === 1).length; for (const s of [1, -1]) if (n + (s < 0 ? 1 : 0) < 3) { const c = Math.cos(f.a), q = Math.sin(f.a); let x = f.x + c * 2.2 * s, z = f.z - q * 2.2 * s; if (this.blocked(x, z, .7, f.y)) { x = f.x; z = f.z; } this.guards.push(this.helper(f, 1, x, z, { time: 16, hp: 26 * dm, dmg: 6 * dm })); } say('guard'); }
-    else if (m === 'storm') { f.rain = { n: 7 + B.w, next: 0, gap: .36, r: 3, dmg: 13, light: 1 }; say('sky'); }
+    else if (m === 'storm') { f.rain = { n: B.pillars || 7 + B.w, next: 0, gap: .36, r: 3, dmg: 13, light: 1 }; say('sky'); }
     else if (m === 'charge') { const l = Math.hypot(o.x - f.x, o.z - f.z) || 1; f.dx = (o.x - f.x) / l; f.dz = (o.z - f.z) / l; f.mode = 'dash'; f.mt = -1.05; f.leap = null; B.rush = { x: f.x, z: f.z, t: 0, hit: false }; this.ev.push({ k: 'dash', i: f.i, x: f.x, y: f.y, z: f.z }); }
     else if (m === 'dark') { this.darkT = 7; this.ev.push({ k: 'dark', on: 1 }); }
     else if (m === 'frost') { this.iceT = 8; if (Math.hypot(o.x - f.x, o.z - f.z) < 15) this.chill(o, .35, 1.5); this.ev.push({ k: 'frost', x: f.x, y: f.y, z: f.z }); }
@@ -40,10 +40,10 @@ Object.assign(Duel.prototype, {
   rush(f, o, B, dt) {
     const R = B.rush, d = Math.hypot(o.x - f.x, o.z - f.z), went = Math.hypot(f.x - R.x, f.z - R.z); R.t += dt; R.x = f.x; R.z = f.z; if (f.mode !== 'dash') { B.rush = null; return; } f.inv = 0;
     if (!R.hit && d < f.s.rad + o.s.rad + .7 && Math.abs(o.y - f.y) < 1.6 && !o.inv) { R.hit = true; o.vx += f.dx * 17; o.vz += f.dz * 17; this.harm(o, 27 * f.s.dm, f.i, { x: o.x, y: o.y + 1.2, z: o.z, dx: f.dx, dz: f.dz }); f.mt = Math.max(f.mt, -.1); return; }
-    if (R.t > .12 && went < 22 * dt * .35) { const c = this.cover.find(c => c.h > f.y + STEP && gapTo(c, f.x + f.dx * .8, f.z + f.dz * .8) < f.s.rad + .35); if (c?.hp) this.smash(c); f.mode = 'idle'; f.mt = 0; f.slow = .92; f.slowT = 1.9; f.cool = Math.max(f.cool, 1.5); B.rush = null; this.ev.push({ k: 'thud', x: f.x, y: f.y, z: f.z }); }
+    if (R.t > .12 && went < 22 * dt * .35) { const c = this.cover.find(c => c.h > f.y + STEP && gapTo(c, f.x + f.dx * .8, f.z + f.dz * .8) < f.s.rad + .35); if (c?.hp) this.smash(c); f.mode = 'idle'; f.mt = 0; f.slow = .92; f.slowT = B.stun || 1.9; f.cool = Math.max(f.cool, 1.5); B.rush = null; this.ev.push({ k: 'thud', x: f.x, y: f.y, z: f.z }); }
   },
   /* The last king of a season gets up once. True if he did. */
-  rise(f) { const B = this.boss; if (!B || !B.second || B.risen || f.i !== B.i) return false; B.risen = true; B.next = ''; B.rush = null; f.mode = 'idle'; f.hp = f.max * .42; f.inv = 1.8; f.burn = 0; B.t = 2.2; this.fires = []; this.ev.push({ k: 'rise', i: f.i, x: f.x, y: f.y, z: f.z }); return true; }
+  rise(f) { const B = this.boss; if (!B || !B.second || B.risen || f.i !== B.i) return false; B.risen = true; B.next = ''; B.rush = null; f.mode = 'idle'; f.hp = f.max * (B.up || .42); f.inv = 1.8; f.burn = 0; B.t = 2.2; this.fires = []; this.ev.push({ k: 'rise', i: f.i, x: f.x, y: f.y, z: f.z }); return true; }
 });
 
 Object.assign(Arena.prototype, {

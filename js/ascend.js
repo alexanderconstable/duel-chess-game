@@ -38,7 +38,7 @@ const Ascend = {
     M.army = [...START]; M.field = fieldOf(M.army); for (let r = 1; r <= this.rank('guard'); r++) this.enlist(GUARD[r]); this.foes(); Wallet.save(); return c;
   },
   /* Enemy armies grow with every ascension, up to twenty of them: a quarter as much on the first level as on the last, so a fresh army can find its feet. */
-  foes() { const up = Math.min(20, Wallet.me.asc.n) * this.HARDER; if (up === this.up) return; STAGES.forEach((s, i) => { const at = u => Math.round(u * (.25 + .75 * i / 499)), d = at(up) - at(this.up); s.lv += d; for (const t in s.troops) s.troops[t] += d; }); this.up = up; }
+  foes() { if (Wallet.away) return; const up = Math.min(20, Wallet.me.asc.n) * this.HARDER; if (up === this.up) return; STAGES.forEach((s, i) => { const at = u => Math.round(u * (.25 + .75 * i / 499)), d = at(up) - at(this.up); s.lv += d; for (const t in s.troops) s.troops[t] += d; }); this.up = up; }
 };
 /* The king's mark: a gold ring with a star for each ascension, up to eight. One mesh, shared by every king that wears it. */
 const markOf = (() => {
