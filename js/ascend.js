@@ -1,4 +1,4 @@
-/* Ascension: give up a campaign for crowns, and spend them on blessings that last for good. Everything here counts in the campaign only, so ranked and quick games stay even.
+/* Ascension: give up a campaign for crowns, and spend them on blessings that last for good. Everything here counts in the campaign only, so quick games and games with friends stay even.
    Wallet.me.asc: { n: times ascended, c: crowns to spend, b: ranks bought }. Wallet.me.sky: the most stars ever earned on each level, one digit each, for the achievements. */
 const BLESS = [ // id, picture, name, what it does at a rank, crowns for each rank
   { id: 'midas', icon: 'bag', n: 'Golden touch', t: r => `Campaign levels pay ${r * 15}% more gold.`, cost: [1, 2, 3, 4, 5] },

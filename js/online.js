@@ -31,44 +31,6 @@ async function peerRoom(name, host) {
   await new Promise((r, j) => { const late = setTimeout(() => j(new Error('timeout')), 15000), start = () => { P = host ? new Peer(id) : new Peer(); P.on('open', () => { clearTimeout(late); r(); if (!host) call(); }); P.on('connection', hook); P.on('disconnected', () => { if (!dead && !P.destroyed) setTimeout(() => { try { P.reconnect(); } catch (e) {} }, 1500); }); P.on('error', e => { if (dead) return; if (e.type === 'unavailable-id') { P.destroy(); setTimeout(start, 2000); } else if (e.type === 'peer-unavailable') setTimeout(call, 1500); }); }; start(); });
   return api;
 }
-/* A list of players on an ordinary website. It needs no server of its own: the first page to join keeps the list, and everyone after that
-   connects to it. When the keeper leaves or their connection drops, one of the others takes over.
-   tidy: checks one player's entry, which has a code of its own. beat, quiet: how often to say hello, and after how much silence somebody is gone. gap: how long the keeper gathers news before passing it on.
-   most: how many can visit. slow: wait longer after each failed try. book, learn: something every page remembers and swaps when it joins; learn says whether any of it was new. */
-function peerStar(name, { tidy, beat = 2500, quiet = 12000, gap = 40, most = 60, slow = false, book = null, learn = null }) {
-  let ver = 1, fails = 0; const id = 'duelchess-' + name, fns = new Set(), lines = new Map(); let mine = null, P = null, run = 0, on = false, up = false, keeper = false, line = null, heard = 0, others = [], share = 0, off = 0, late = 0;
-  const fire = () => fns.forEach(f => f({ peers: api.peers() })), put = (c, d) => { try { if (c.open) c.send(d); } catch (e) {} }, soon = () => 200 + Math.random() * 900;
-  const spread = () => { share = 0; if (!keeper) return; const l = [], had = new Set([mine?.code]); for (const [c, q] of lines) if (q.o && !had.has(q.o.code)) { had.add(q.o.code); l.push([c, q.o]); } others = l.map(q => q[1]); for (const [c, q] of lines) { const d = { l: [...(mine ? [mine] : []), ...l.filter(q => q[0] !== c).map(q => q[1])].slice(0, 120) }; if (book && q.b !== ver) { q.b = ver; d.b = book(); } put(c, d); } fire(); };
-  const tell = () => { if (keeper) share = share || setTimeout(spread, gap); else if (up) put(line, { o: mine || 0 }); };
-  const stop = now => { run++; clearTimeout(late); clearTimeout(share); share = 0; for (const c of lines.keys()) put(c, { bye: 1 }); if (!keeper && up) put(line, { o: 0 }); const p = P; P = line = null; on = up = keeper = false; others = []; lines.clear(); if (p) now ? p.destroy() : setTimeout(() => p.destroy(), 300); };
-  const again = ms => { stop(); fire(); if (!mine) return; on = true; const r = run; setTimeout(() => r === run && start(), slow ? ms * Math.min(16, 1.6 ** fails++) : ms); };
-  /* Ask for the keeper's name. If it is free this page is the keeper; if it is taken, somebody else is, and this page visits them. */
-  async function start() {
-    on = true; const r = ++run, live = () => r === run; try { await peerLib(); } catch (e) { if (live()) again(4000); return; } if (!live()) return;
-    const p = P = new Peer(id); late = setTimeout(() => live() && !up && again(soon()), 12000);
-    p.on('open', () => { if (!live()) return; clearTimeout(late); up = keeper = true; fails = 0; tell(); fire(); }); p.on('connection', c => live() ? greet(c) : c.close());
-    p.on('disconnected', () => { if (live()) setTimeout(() => { try { if (live() && !p.destroyed) p.reconnect(); } catch (e) {} }, 1000); });
-    p.on('error', e => { if (!live()) return; if (e.type === 'unavailable-id') { if (keeper) return again(soon()); clearTimeout(late); p.destroy(); visit(r); } else if (!up || p.destroyed) again(2000 + soon()); });
-  }
-  function greet(c) {
-    const gone = () => { if (lines.delete(c)) tell(); }; c.on('open', () => { if (!keeper || lines.size >= most) return c.close(); lines.set(c, { o: null, at: Date.now() }); }); c.on('close', gone); c.on('error', gone);
-    c.on('data', d => { const q = lines.get(c); if (!q) return; q.at = Date.now(); if (d && typeof d === 'object' && 'o' in d) { q.o = tidy(d.o); if (learn && Array.isArray(d.b) && learn(d.b)) ver++; tell(); } });
-  }
-  function visit(r) {
-    const live = () => r === run, lost = () => { if (live()) again(soon()); }, p = P = new Peer(); late = setTimeout(() => !up && lost(), 9000); p.on('error', () => !up && lost());
-    p.on('open', () => { if (!live() || line) return; const c = line = p.connect(id, { reliable: true }); c.on('open', () => { if (!live()) return; clearTimeout(late); up = true; heard = Date.now(); put(c, { o: mine || 0, ...(book ? { b: book() } : {}) }); fire(); }); c.on('close', lost); c.on('error', lost);
-      c.on('data', d => { if (!live() || !d || typeof d !== 'object') return; heard = Date.now(); fails = 0; if (d.bye) return lost(); if (learn && Array.isArray(d.b)) learn(d.b); if (Array.isArray(d.l)) { others = d.l.slice(0, 120).map(tidy).filter(o => o && o.code !== mine?.code); fire(); } }); });
-  }
-  setInterval(() => { if (!up) return; const now = Date.now(); if (!keeper) return now - heard > quiet ? again(soon()) : put(line, { hb: 1 }); for (const [c, q] of lines) if (now - q.at > quiet) { lines.delete(c); try { c.close(); } catch (e) {} tell(); } else put(c, { hb: 1 }); }, beat);
-  addEventListener('pagehide', () => { if (!on) return; stop(true); again(500); });
-  const api = {
-    presence: async p => { if (!('open' in p)) return; clearTimeout(off); mine = tidy(p.open); if (mine && !on) return start(); tell(); if (!mine) off = setTimeout(stop, 1200); },
-    peers: () => [{ peer: 'me', presence: { open: mine }, sameTab: true }, ...others.map(o => ({ peer: o.code, presence: { open: o }, sameTab: false }))], onPeers: f => { fns.add(f); setTimeout(fire); return () => fns.delete(f); }, ready: () => up
-  };
-  return api;
-}
-/* The ranked queue. Nobody is in it who is not looking for a match. */
-const peerQueue = name => peerStar(name, { tidy: o => !o?.rk || !/^[a-z0-9]{5}$/.test(o.code) ? null : { code: o.code, rk: 1, elo: num(o.elo, 100, 4000), id: txt(o.id).slice(0, 12), to: /^[a-z0-9]{5}$/.test(o.to) ? o.to : '', no: (Array.isArray(o.no) ? o.no : []).slice(0, 8).map(v => txt(v).slice(0, 12)) } });
 const atHome = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname), byPeer = () => !window.claude?.use && !!window.RTCPeerConnection && (!atHome() || location.search.includes('peer'));
 const Online = {
   kind: '', lobby: null, going: null, joinRoom: null,
@@ -76,46 +38,14 @@ const Online = {
     return this.going || (this.going = (async () => {
       let ns = null; if (window.claude?.use) ns = await Promise.race([window.claude.use('room').catch(() => null), new Promise(r => setTimeout(r, 25000))]);
       if (ns) { this.kind = 'room'; this.lobby = ns; this.joinRoom = n => ns.join(n); }
-      else if (byPeer()) { this.kind = 'peer'; this.lobby = peerQueue(atHome() ? 'ranked-test' : 'ranked-1'); this.joinRoom = peerRoom; }
+      else if (byPeer()) { this.kind = 'peer'; this.lobby = null; this.joinRoom = peerRoom; } // a website has no list of games: friends join by link or code
       else if (atHome() && window.BroadcastChannel) { this.kind = 'tabs'; this.lobby = tabRoom('lobby'); this.joinRoom = async n => tabRoom(n); }
       else this.going = null; return this.kind;
     })());
   },
-  open(rk) { return (this.lobby?.peers() || []).filter(p => !p.sameTab && /^[a-z0-9]{5}$/.test(p.presence?.open?.code || '') && !!p.presence.open.rk === rk); },
-  seekers() { return this.open(true).map(p => ({ code: p.presence.open.code, elo: num(p.presence.open.elo, 100, 4000), id: txt(p.presence.open.id), to: txt(p.presence.open.to), no: Array.isArray(p.presence.open.no) ? p.presence.open.no : [] })); },
-  get ready() { return this.lobby?.ready ? this.lobby.ready() : !!this.lobby; },
-  games() { return this.open(false).map(p => ({ code: p.presence.open.code, nick: (txt(p.presence.open.nick) || 'Someone').slice(0, 18) })); },
+  /* The games waiting for a second player. An old copy of the game may still be looking for a ranked one, which is left out. */
+  games() { return (this.lobby?.peers() || []).filter(p => !p.sameTab && /^[a-z0-9]{5}$/.test(p.presence?.open?.code || '') && !p.presence.open.rk).map(p => ({ code: p.presence.open.code, nick: (txt(p.presence.open.nick) || 'Someone').slice(0, 18) })); },
   offer(o) { this.lobby?.presence({ open: o }).catch(() => {}); }
-};
-
-/* Who is playing right now, and the leaderboard. Every open page tells the others its name, rating and results. On an ordinary website there is no shared database,
-   so each page also remembers the players it has heard of and swaps that list with the others: the board fills up again from whoever is around.
-   An entry: code (who), n name, e rating, w and l results, t when it was last news, x a test save, which has no place on the board. */
-const Board = {
-  star: null, room: null, book: new Map(), was: '', changed: () => {}, going: false,
-  get pid() { if (this.myid) return this.myid; let p = ''; try { p = localStorage.getItem('duelchess.pid') || ''; } catch (e) {} if (!/^[a-z0-9]{12}$/.test(p)) { p = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.random() * 31 | 0]).join(''); try { localStorage.setItem('duelchess.pid', p); } catch (e) {} } return this.myid = p; },
-  get id() { return Wallet.uid || this.pid; },
-  tidy(o) { const code = txt(o?.code).slice(0, 90), t = num(o?.t, 0, 1e15); return code.length < 4 || !t || t > Date.now() + 864e5 ? null : { code, n: txt(o.n).trim().slice(0, 18), e: Math.round(num(o.e, 100, 4000)), w: Math.round(num(o.w, 0, 1e6)), l: Math.round(num(o.l, 0, 1e6)), t, ...(o.x ? { x: 1 } : {}) }; },
-  /* Take in what others know. The latest word on a player counts, nobody else can say anything about this page's own player, and whoever has not been seen for two months is forgotten. */
-  learn(l, quiet) {
-    let news = false; const old = Date.now() - 5184e6; for (const q of l.slice(0, 200)) { const p = this.tidy(q), was = p && this.book.get(p.code); if (!p || p.x || p.code === this.id || p.t < old || (was ? was.t >= p.t : !(p.w + p.l))) continue; this.book.set(p.code, p); news = true; }
-    if (news && !quiet) { for (const [k, p] of this.book) if (p.t < old) this.book.delete(k); if (this.book.size > 200) this.book = new Map(this.known().slice(0, 200).map(p => [p.code, p])); try { localStorage.setItem('duelchess.board', JSON.stringify(this.known())); } catch (e) {} } return news;
-  },
-  known() { return [...this.book.values()].sort((a, b) => b.e - a.e); },
-  /* Everyone who has a result, best first. */
-  list() { return this.known().filter(p => p.w + p.l && p.code !== this.id).slice(0, 100); },
-  /* The other players who have the game open now. */
-  here() { const l = this.star ? this.star.peers().filter(p => !p.sameTab).map(p => p.presence.open) : this.room ? this.room.peers().filter(p => !p.sameTab).map(p => this.tidy(p.presence?.me)) : [], had = new Set([this.id]); return l.filter(p => p && !had.has(p.code) && had.add(p.code)); },
-  get ready() { return this.star ? this.star.ready() : !!this.room; },
-  /* Tell the others when the name, rating or results of this player change. */
-  sync() { const M = Wallet.me, s = [this.id, M.nick, M.elo, M.w, M.l, M.test].join('|'); if (s === this.was || !(this.star || this.room)) return; this.was = s; const me = this.tidy({ code: this.id, n: M.nick, e: M.elo, w: M.w, l: M.l, t: Date.now(), x: M.test }); if (this.star) this.star.presence({ open: me }); else this.room.presence({ me })?.catch?.(() => {}); },
-  /* On a website this runs from the start. On claude.ai and between tabs it uses the room the queue is in, from when the ranked screen is opened. */
-  async start(asked) {
-    if (this.going) return this.sync(); const heard = () => { if (this.star) this.learn(this.here()); this.changed(); };
-    if (byPeer()) { this.going = true; try { this.learn(JSON.parse(localStorage.getItem('duelchess.board')) || [], true); } catch (e) {} this.star = peerStar(atHome() ? 'board-test' : 'board-1', { tidy: o => this.tidy(o), beat: 8000, quiet: 26000, gap: 1000, most: 120, slow: true, book: () => this.known().slice(0, 100), learn: l => this.learn(l) }); this.star.onPeers(heard); }
-    else { if (!asked) return; this.going = true; const k = await Online.connect(); if (!k || k === 'peer') return this.going = false; this.room = Online.lobby; this.room.onPeers(heard, () => { this.room = null; this.going = false; this.was = ''; }); }
-    this.sync(); clearInterval(this.timer); this.timer = setInterval(() => this.sync(), 4000); this.changed();
-  }
 };
 
 /* One game's connection. */

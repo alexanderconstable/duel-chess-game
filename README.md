@@ -24,28 +24,29 @@ Opened from claude.ai, the game signs you in with your Claude account and saves 
 
 ## Play with friends
 
-Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them. **Ranked** finds other players the same way: the first one looking for a match keeps the list and the others join it, so it needs no server. The leaderboard works the same way: every open game tells the others its name, rating and results, **Online now** lists who is playing, and each browser remembers the players it has heard of and swaps that list with the others. Ratings are kept in each player's browser, so treat the board as friendly rather than cheat-proof. While the game is open it stays connected to the other open games, so a player's internet address can be seen by the page that keeps the list.
+Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them.
 
 On your own computer (localhost) online play only links tabs of the same browser.
 
 ## Accounts on your own website
 
-Accounts, and a leaderboard kept in one place instead of in the players' browsers, use Firebase, a free Google service. They are off until you connect a project:
+Accounts use Firebase, a free Google service. They are off until you connect a project:
 
 1. In the [Firebase console](https://console.firebase.google.com/), create a project.
 2. Under **Authentication**, turn on **Email/Password**.
 3. Under **Firestore Database**, create a database, then paste `firestore.rules` into its **Rules** tab and publish it.
 4. In the project settings, add a web app. Copy its `apiKey` and `projectId` into `key` and `project` at the top of `js/login.js`.
 
-Both values are meant to be public. The rules decide who can read and change what: players can only change their own save and their own line on the leaderboard. Firebase keeps the passwords, and the game never stores them.
+Both values are meant to be public. The rules decide who can read and change what: players can only read and change their own save. Firebase keeps the passwords, and the game never stores them.
 
 ## What's in it
 
-- A campaign of 500 levels: four seasons, then hell, with a shop round between levels and goals of their own, such as holding a flag square
+- The campaign: 30 levels on a branching map, with prizes to pick, pieces to unlock, injuries, cards, a home castle, boss moves for your king, rivals and secrets
+- The classic campaign of 500 levels: four seasons, then hell, with a shop round between levels and goals of their own, such as holding a flag square
 - An upgrade tree for each kind of piece, with abilities, and scopes to buy with gold, from 1.5x dots to an 8x sniper scope
 - Ascension: start the campaign over for crowns, and spend them on blessings that last for good
 - Quick games against five computer levels, or two players on one keyboard
-- Ranked games and premoves
+- Premoves, and arrows on the board
 - 73 achievements in five tiers, from Easy to Impossible, that pay gems
 - A kill replay after every fight, following the last bullet
 - Leaning, to peek and shoot round the edge of cover
@@ -71,7 +72,8 @@ Both values are meant to be public. The rules decide who can read and change wha
 | `js/trials.js` | The Challenges screen |
 | `js/hazards.js` | Chandeliers, trapdoors and fire |
 | `js/powers.js`, `js/awards.js` | How abilities look, and achievements |
-| `js/campaign.js`, `js/ascend.js` | Levels, goals and the map, and ascension |
+| `js/spring.js`, `js/springmap.js`, `js/springui.js` | The campaign: its rules and save, its map, and its screens |
+| `js/campaign.js`, `js/ascend.js` | The classic campaign, and ascension |
 | `js/world.js`, `js/models.js`, `js/themes.js` | Valley, hall, pieces and their looks |
 | `js/cosmetics.js`, `js/sights.js`, `js/shots.js` | Shop, player's account, scopes, and the shop's pictures |
 | `js/ammo.js` | Bullets and their trails |

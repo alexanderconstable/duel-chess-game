@@ -7,7 +7,7 @@ function makeSpring(X) {
 
   /* ---------- the road ---------- */
   function open(at = 0, to = '') {
-    Spring.enter(); if (!map) map = new SpringMap(X.scene); show('spring'); if (at) S().at = at; sel = S().at; tab = to; map.refresh(); map.jump(S().at); map.home = !!to; X.season('spring'); draw(); if (!busy && S().todo.length) return chores(); if (!S().told.includes('hi')) { S().told.push('hi'); Wallet.save(); dialog('Welcome to Spring', ['<p>This is a test of the new campaign, and it has its own save. Your real gold, army and levels are safe and wait for you in the menu.</p><p>Pick your way across the map. Every stop shows its prize. After the fourth level the road splits, and you need both sides before the Crossroads.</p><p>Pieces that fall sit out the next level, so look after them.</p>'], [['Let\u2019s go', null]]); }
+    Spring.enter(); if (!map) map = new SpringMap(X.scene); show('spring'); if (at) S().at = at; sel = S().at; tab = to; map.refresh(); map.jump(S().at); map.home = !!to; X.season('spring'); draw(); if (!busy && S().todo.length) return chores(); if (!S().told.includes('hi')) { S().told.push('hi'); Wallet.save(); dialog('Welcome to Spring', ['<p>This is the new campaign, with its own gold and army. Your classic campaign keeps its save and waits in the menu.</p><p>Pick your way across the map. Every stop shows its prize. After the fourth level the road splits, and you need both sides before the Crossroads.</p><p>Pieces that fall sit out the next level, so look after them.</p>'], [['Let\u2019s go', null]]); }
   }
   /* The stops to go on to from here: those next door that are open and not won yet, or else the nearest one anywhere. */
   function ahead(id) { const fresh = i => Spring.can(i) && !Spring.done(i), l = NEXTTO(id).filter(fresh); if (l.length) return l; const all = SPRING.map(L => L.id).filter(fresh).sort((a, b) => Spring.path(id, a).length - Spring.path(id, b).length); return all.slice(0, 1); }
@@ -52,7 +52,7 @@ function makeSpring(X) {
     else if (k === 'rest') { const q = +v; if (s.rest.includes(q)) { if (Spring.squad.length >= FIGHTERS) { Sound.play('bad'); return say(`${FIGHTERS} pieces can go at most. Let one rest first.`); } s.rest = s.rest.filter(x => x !== q); } else s.rest.push(q); ok(); }
     else if (k === 'twist') { if (s.twist[sel]) delete s.twist[sel]; else { const l = ['swift', 'vamp', 'glass', 'heads', 'charge', 'ice', 'fog', 'dark'].filter(m => MODS[m] && m !== LV(sel).mod); s.twist[sel] = l[Math.random() * l.length | 0]; } ok(); }
     else if (k === 'trap') { M.coins -= 40; s.rival.trap = 1; s.rival.hp = Math.min(s.rival.hp, .75); ok('coin'); } else if (k === 'duel') challenge();
-    else if (k === 'reset') dialog('Start Spring over?', ['<p>This clears your Spring test and nothing else. Your real save is not touched.</p>'], [['Keep going', null], ['Start over', () => { X.store.set('springgame', null); Spring.reset(); open(1); }]]);
+    else if (k === 'reset') dialog('Start Spring over?', ['<p>This clears your Spring campaign and nothing else. Your classic campaign is not touched.</p>'], [['Keep going', null], ['Start over', () => { X.store.set('springgame', null); Spring.reset(); open(1); }]]);
   };
   function play(id, again) { if (!Spring.can(id)) return; S().at = id; Wallet.save(); const g = kept(); if (!again && g?.sp.sp === id) return X.begin(g); X.guard(() => X.begin(null, { stage: Spring.stage(id) })); }
   addEventListener('keydown', e => {
