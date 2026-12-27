@@ -24,13 +24,13 @@ Opened from claude.ai, the game signs you in with your Claude account and saves 
 
 ## Play with friends
 
-Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them. **Ranked** finds other players the same way: the first one looking for a match keeps the list and the others join it, so it needs no server. The leaderboard shows other people only once accounts are switched on.
+Put the folder on any website that can serve files, such as GitHub Pages. There, **Play a friend** makes a link: whoever opens it lands in your game. The two browsers talk straight to each other, and the free PeerJS service only introduces them. **Ranked** finds other players the same way: the first one looking for a match keeps the list and the others join it, so it needs no server. The leaderboard works the same way: every open game tells the others its name, rating and results, **Online now** lists who is playing, and each browser remembers the players it has heard of and swaps that list with the others. Ratings are kept in each player's browser, so treat the board as friendly rather than cheat-proof. While the game is open it stays connected to the other open games, so a player's internet address can be seen by the page that keeps the list.
 
 On your own computer (localhost) online play only links tabs of the same browser.
 
 ## Accounts on your own website
 
-Accounts and the shared leaderboard use Firebase, a free Google service. They are off until you connect a project:
+Accounts, and a leaderboard kept in one place instead of in the players' browsers, use Firebase, a free Google service. They are off until you connect a project:
 
 1. In the [Firebase console](https://console.firebase.google.com/), create a project.
 2. Under **Authentication**, turn on **Email/Password**.
