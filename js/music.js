@@ -14,7 +14,7 @@ const Music = {
   hz: m => 440 * 2 ** ((m - 69) / 12),
   begin(ctx, noise) {
     if (this.ctx) return; this.ctx = ctx; this.nb = noise; const G = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
-    this.master = G(this.on ? .5 : 0); const comp = ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ctx.destination);
+    this.master = G(this.on ? .5 : 0); const comp = ctx.createDynamicsCompressor(), low = this.low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.Q.value = .4; low.frequency.value = 20000; this.master.connect(low); low.connect(comp); comp.connect(ctx.destination);
     const n = ctx.sampleRate * 2.6 | 0, ir = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
     this.verb = ctx.createConvolver(); this.verb.buffer = ir; const wet = G(.35); this.verb.connect(wet); wet.connect(this.master);
     this.bus = [G(1), G(0)]; this.bus.forEach((b, i) => { b.connect(this.master); const s = G(i ? .3 : .9); b.connect(s); s.connect(this.verb); });
@@ -45,6 +45,10 @@ const Music = {
   },
   set(fight, heat = 0, boss = false) { this.want = fight ? 1 : 0; if (fight) this.boss = boss; this.heat += (Math.max(0, Math.min(1, heat)) - this.heat) * .1; },
   toggle(on) { this.on = on; if (this.ctx) this.master.gain.setTargetAtTime(on ? .5 : 0, this.ctx.currentTime, .15); },
+  /* Step back for a moment, so the last blow can be heard. */
+  duck(to, d) { if (!this.on || !this.ctx) return; const g = this.master.gain, t = this.ctx.currentTime; g.setTargetAtTime(.5 * to, t, .015); g.setTargetAtTime(.5, t + d, .3); },
+  /* Near death the music sounds as if it came through a door. */
+  dull(on) { if (on === this.far || !this.ctx) return; this.far = on; this.low.frequency.setTargetAtTime(on ? 620 : 20000, this.ctx.currentTime, on ? .25 : .12); },
   voice(f, t, d, v, type, bus, { a = .01, cut = 0, det = 0, to = 0 } = {}) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); o.detune.value = det;
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d); let n = o; if (cut) { const q = c.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = cut; o.connect(q); n = q; } n.connect(g); g.connect(this.bus[bus]); o.start(t); o.stop(t + d + .05);

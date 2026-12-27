@@ -12,18 +12,18 @@ Object.assign(Arena.prototype, {
     const T = this.tape, D = this.D; if (!T || T.length < 12 || D.t >= DUEL_TIME) return false; const w = D.winner, l = 1 - w, last = T[T.length - 1], v = last.f[l]; let shot = null, best = 7;
     for (const s of last.s) if (s.o === w) { const d = Math.hypot(s.x - v.x, s.z - v.z); if (d < best) { best = d; shot = s; } }
     const first = shot ? T.find(q => q.s.some(s => s.id === shot.id)).t : last.t - .5, fake = Object.create(D); fake.f = D.f.map(f => ({ ...f, shield: 0, buff: null, burn: 0, slowT: 0, mark: 0, leap: null })); Object.assign(fake, { over: false, shots: [], guards: [], strikes: [], bombs: [], ev: [], fires: [], rings: [] });
-    this.rep = { T, D, w, l, id: shot ? shot.id : -1, first, end: last.t, t: Math.max(T[0].t, first - LEADIN), dead: 0, i: 0, rate: 1, fired: false }; this.D = fake; this.broke = false; this.cut = false; this.shake = 0; this.kos.clear(); $('#pops').textContent = ''; $('#replay').hidden = false; $('#duel').classList.add('replaying'); Sound.play('season'); return true;
+    this.rep = { T, D, w, l, id: shot ? shot.id : -1, first, end: last.t, t: Math.max(T[0].t, first - LEADIN), dead: 0, i: 0, rate: 1, fired: false }; this.D = fake; this.broke = false; this.cut = false; this.shake = 0; this.kos.clear(); Juice.clear(this); $('#replay').hidden = false; $('#duel').classList.add('replaying'); Sound.play('season'); return true;
   },
   tickReplay(raw) {
-    const R = this.rep, D = this.D, T = R.T; raw = Math.min(raw, .05); this.t += raw; if (R.skip) return this.endReplay(); const fly = Math.max(.02, R.end - R.first); R.rate = R.dead ? .55 : R.t < R.first ? Math.min(1, .35 + (R.first - R.t) * 1.6) : R.id < 0 ? .33 : Math.min(.6, fly / FLY); const dt = raw * R.rate;
+    const R = this.rep, D = this.D, T = R.T; raw = Math.min(raw, .05); this.t += raw; if (R.skip) return this.endReplay(); if (R.hold > 0) { R.hold -= raw; this.flow = .06; Juice.wane(this, raw); this.place(raw * .06); return; } this.flow = 1; const fly = Math.max(.02, R.end - R.first); R.rate = R.dead ? .55 : R.t < R.first ? Math.min(1, .35 + (R.first - R.t) * 1.6) : R.id < 0 ? .33 : Math.min(.6, fly / FLY); const dt = raw * R.rate;
     if (!R.dead) {
       R.t += dt; while (R.i < T.length - 2 && T[R.i + 1].t <= R.t) R.i++; const A = T[R.i], B = T[R.i + 1] || A, q = Math.max(0, Math.min(1, (R.t - A.t) / (B.t - A.t || 1))), mix = (a, b) => a + (b - a) * q;
       D.f.forEach((f, i) => { const a = A.f[i], b = B.f[i], far = Math.hypot(a.x - b.x, a.z - b.z) > 3; for (const k of ['x', 'y', 'z', 'p', 'vx', 'vz', 'kick', 'mt', 'hurt', 'hp', 'lean', 'lx', 'lz']) f[k] = far ? b[k] : mix(a[k], b[k]); f.a = a.a + wrap(b.a - a.a) * q; f.mode = a.mode; f.firing = a.firing; f.scope = a.scope; f.dx = a.dx; f.dz = a.dz; f.cloak = a.cloak; });
       D.shots = A.s.map(s => { const n = B.s.find(o => o.id === s.id), L = s.g.speed * (B.t - A.t); return { ...s, t: s.t + (B.t - A.t) * q, x: mix(s.x, n ? n.x : s.x + s.sx * L), y: mix(s.y, n ? n.y : s.y + s.sy * L), z: mix(s.z, n ? n.z : s.z + s.sz * L) }; });
-      if (!R.fired && R.t >= R.first) { R.fired = true; Sound.gun(D.f[R.w].s.key || D.f[R.w].t); }
-      if (R.t >= R.end) { R.dead = .001; const f = D.f[R.l]; D.shots = []; f.mode = 'dead'; f.mt = 0; f.hurt = 0; D.f[R.w].firing = false; Sound.play('big'); this.sparks.emit(ARENA.x + f.x, f.y + f.s.tall * .6, f.z, '#ffe08a', 34, { v: 5, up: 3, life: .5, size: .13 }); }
+      if (!R.fired && R.t >= R.first) { R.fired = true; if (R.id >= 0) Juice.snd('rush', .35, .42); Sound.gun(D.f[R.w].s.key || D.f[R.w].t); }
+      if (R.t >= R.end) { R.dead = .001; R.hold = CALM ? 0 : .14; const f = D.f[R.l]; D.shots = []; f.mode = 'dead'; f.mt = 0; f.hurt = 0; D.f[R.w].firing = false; Juice.snd('kill', .9); Juice.burst(this, f, R.l, Juice.j.last); }
     } else { R.dead += raw; for (const f of D.f) f.mt += dt; if (R.dead > 1.7) return this.endReplay(); }
-    this.place(dt); this.props(); this.effects(dt);
+    this.place(dt); this.props(); this.effects(dt); Juice.wane(this, raw);
   },
   endReplay() { const w = this.rep.D.winner; this.D = this.rep.D; this.rep = null; this.live = false; $('#replay').hidden = true; $('#duel').classList.remove('replaying'); const f = this.finish; this.finish = null; f?.(w); },
   /* Over the winner's shoulder, then along with the bullet, then a slow turn round the one who falls. */

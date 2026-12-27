@@ -1,0 +1,59 @@
+/* How a fight feels: looks for js/juice.js. The middle of the screen stays clear for aiming. */
+
+/* damage numbers: beside the target, never on the crosshair */
+.num{position:absolute;left:0;top:0;width:0;height:0;display:grid;place-items:center;will-change:transform;pointer-events:none}
+.num b{font:400 24px/1 var(--fat);color:#fff;text-shadow:var(--out);white-space:nowrap;opacity:0;font-variant-numeric:tabular-nums}
+.num.head b{color:#ffd24a}.num.soft b{color:#ffc79a}
+
+/* hit marker: white, wider for a heavy hit, gold with a dot for a headshot, red for the last blow, blue when a shield takes it */
+.hitm,.hitm.head{width:36px;height:36px;margin:-18px;--c:#fff;--w:5%;background:linear-gradient(45deg,transparent calc(50% - var(--w)),var(--c) 0 calc(50% + var(--w)),transparent 0),linear-gradient(-45deg,transparent calc(50% - var(--w)),var(--c) 0 calc(50% + var(--w)),transparent 0);-webkit-mask:radial-gradient(transparent 7px,#000 8px);mask:radial-gradient(transparent 7px,#000 8px);filter:drop-shadow(0 0 1px #000)}
+.hitm.heavy{width:44px;height:44px;margin:-22px}.hitm.head{width:46px;height:46px;margin:-23px;--c:#ffd24a;--w:6%}.hitm.kill{--k:min(74px,14vmin);width:var(--k);height:var(--k);margin:calc(var(--k)/-2);--c:#ff3b4f;--w:5.5%;-webkit-mask:radial-gradient(transparent 12px,#000 13px);mask:radial-gradient(transparent 12px,#000 13px)}.hitm.block{--c:#9fe8ff}
+
+/* arrows to where a hit came from */
+.from{display:none}
+.arc{position:absolute;left:50%;top:50%;width:min(330px,62vmin);height:min(330px,62vmin);margin:calc(min(330px,62vmin)/-2);opacity:0;pointer-events:none}
+.arc::before{content:"";position:absolute;inset:0;border-radius:50%;border:9px solid #ff2f4f;-webkit-mask:conic-gradient(from -20deg,transparent,#000 14deg 26deg,transparent 40deg);mask:conic-gradient(from -20deg,transparent,#000 14deg 26deg,transparent 40deg)}
+.arc::after{content:"";position:absolute;left:50%;top:-17px;margin-left:-15px;border:15px solid transparent;border-top:0;border-bottom:16px solid #ff2f4f;filter:drop-shadow(0 0 2px #2b0710)}
+.arc.hard::before{border-width:15px;border-color:#ff1f3c}.arc.hard::after{transform:scale(1.35)}
+
+/* low health: a soft glow at the edges that beats with the heart */
+.eye::after{display:none}
+.low{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(200,10,40,.28) 82%,rgba(150,0,26,.7))}
+
+/* dash: thin lines rushing past at the edges. Gold when it was at the last second. */
+.rush{position:absolute;inset:-12%;opacity:0;pointer-events:none;--l:rgba(255,255,255,.6);background:repeating-conic-gradient(from 5deg,transparent 0 4deg,var(--l) 4.5deg 4.9deg,transparent 5.4deg 13deg,var(--l) 13.3deg 13.6deg,transparent 14deg 19deg,var(--l) 19.6deg 20.3deg,transparent 21deg 30deg);-webkit-mask:radial-gradient(transparent 50%,#000 78%);mask:radial-gradient(transparent 50%,#000 78%)}
+.rush.gold{--l:rgba(255,214,90,.95)}
+
+/* the pointer to an enemy out of view turns red while a boss is winding up */
+.eye.danger .seek::before{border-bottom-color:#ff3b4f;border-width:0 15px 22px;margin-left:-15px}
+
+/* style meter */
+#style{position:absolute;left:var(--g);top:96px;width:172px;pointer-events:none;--v:0}#style[hidden]{display:none}
+#style>div{display:grid;grid-template-columns:auto 1fr;column-gap:9px;align-items:center;min-height:44px;transform-origin:left center}
+#style i,#sumup>i{grid-row:1/3;font:400 22px/1 var(--fat);width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:3px solid var(--rim);color:#3a1d10;background:radial-gradient(circle at 40% 28%,#fff,#a9b7cc);box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+#style[data-r="0"]>div{visibility:hidden}
+#style b{font:400 23px/1 var(--fat);color:#fff;text-shadow:var(--out);align-self:end;min-height:23px}
+#style span{display:block;height:9px;border:2px solid var(--rim);border-radius:9px;background:#0e1522;overflow:hidden;align-self:start;margin-top:4px}
+#style u{display:block;height:100%;background:#cdd8ec;transform-origin:left;transform:scaleX(var(--v))}
+#style p{font:400 17px/1.25 var(--fat);color:#ffe08a;text-shadow:var(--out);white-space:nowrap;margin:3px 0 0 2px;opacity:0}
+#style[data-r="2"] i,#sumup>i[data-r="2"]{background:radial-gradient(circle at 40% 28%,#eafaff,#4aa5ea)}#style[data-r="2"] b{color:#a9e2ff}#style[data-r="2"] u{background:#6cc4ff}
+#style[data-r="3"] i,#sumup>i[data-r="3"]{background:radial-gradient(circle at 40% 28%,#fff6c4,#f3a52a)}#style[data-r="3"] b{color:#ffd24a}#style[data-r="3"] u{background:#ffc233}
+#style[data-r="4"] i,#sumup>i[data-r="4"]{background:radial-gradient(circle at 40% 28%,#ffd9f2,#d8389a);color:#fff}#style[data-r="4"] b{color:#ff9ad8}#style[data-r="4"] u{background:#ff62bd}
+
+/* the summary after the last blow. The controls step aside for it. */
+#duel.ended :is(#pad,#powers,#leans,#stick,#pause){opacity:0!important;pointer-events:none;transition:opacity .2s}#duel.ended :is(#high,#warn){display:none}
+#sumup{position:absolute;z-index:4;left:50%;bottom:calc(11vh + 14px);transform:translate(-50%,0);display:flex;align-items:center;gap:8px 22px;padding:9px 22px 11px 14px;max-width:calc(100vw - 24px);background:var(--slab);border:4px solid var(--rim);border-radius:18px;box-shadow:inset 0 0 0 2px #6f87b3,0 10px 26px rgba(6,10,20,.45);pointer-events:none}#sumup[hidden]{display:none}
+#sumup>i{flex:none;width:52px;height:52px;font-size:28px}
+#sumup div{display:grid;justify-items:center;gap:2px}#sumup b{font:400 25px/1 var(--fat);color:#fff}#sumup span{font:600 13px/1.1 Figtree,system-ui,sans-serif;color:var(--dim);white-space:nowrap}
+#sumup p{display:grid;gap:3px;margin:0;padding-left:20px;border-left:2px solid #4b5f86}#sumup p b{font-size:19px;color:#ffe08a}
+
+/* boss warnings: the bar runs out as he gets ready */
+#warn{box-shadow:inset 0 0 0 3px #ff6b5e,0 0 0 3px rgba(255,70,60,.35),0 10px 26px rgba(0,0,0,.45);overflow:hidden;padding-bottom:17px}
+#warn u{position:absolute;left:3px;right:3px;bottom:3px;height:7px;background:#ffd24a;transform-origin:left;transform:scaleX(0)}#warn.go u{animation:windup var(--t,1s) linear both}@keyframes windup{from{transform:none}to{transform:scaleX(0)}}
+#warn.now{background:linear-gradient(#ff5a4a,#8a1626)}
+
+@media(max-width:700px){
+  #style{top:166px;width:128px}#style>div{column-gap:6px;min-height:34px}#style i{width:31px;height:31px;font-size:17px}#style b{font-size:18px;min-height:18px}#style span{height:8px}#style p{font-size:14px;margin-top:1px}
+  #warn{top:122px;padding-bottom:14px;width:344px}#warn:not([hidden])~:is(#style,#high){visibility:hidden}
+  #sumup{flex-wrap:wrap;justify-content:center;gap:7px 16px;padding:8px 14px 10px;width:min(350px,calc(100vw - 20px))}#sumup>i{width:42px;height:42px;font-size:22px}#sumup b{font-size:21px}#sumup span{font-size:12px}#sumup p{flex:1 0 100%;padding:6px 0 0;border:0;border-top:2px solid #4b5f86;justify-items:center}#sumup p b{font-size:16px}
+}
