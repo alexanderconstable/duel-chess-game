@@ -4,6 +4,7 @@ function makeSpring(X) {
   const { $, art, dialog, show, esc, G, pos } = X, coin = '<i class="coin"></i>'; let map = null, sel = 1, tab = '', busy = false, spotPick = '';
   const S = () => Spring.S, nameOf = t => LOADOUT[t].name.toLowerCase(), medal = (k, c = '') => `<i class="nd md ${c}">${art(k)}</i>`, kept = () => { const g = X.store.get('springgame'); return g?.sp && g.now?.log?.length && LV(g.sp.sp) ? g : null; };
   const btn = (d, t, c = '', off = '') => `<button type="button" data-do="${d}" class="${c}" ${off ? 'disabled' : ''}>${t}</button>`;
+  const tally = makeTally(X, { open, walk, ahead }); // the count after a level, the scout and the feats: tally.js
 
   /* ---------- the road ---------- */
   function open(at = 0, to = '') {
@@ -11,16 +12,13 @@ function makeSpring(X) {
   }
   /* The stops to go on to from here: those next door that are open and not won yet, or else the nearest one anywhere. */
   function ahead(id) { const fresh = i => Spring.can(i) && !Spring.done(i), l = NEXTTO(id).filter(fresh); if (l.length) return l; const all = SPRING.map(L => L.id).filter(fresh).sort((a, b) => Spring.path(id, a).length - Spring.path(id, b).length); return all.slice(0, 1); }
-  /* After a level: walk on when there is only one way, and show the whole map when the road splits. */
-  function onward(id) { const l = NEXTTO(id).filter(i => l1(i)); if (X.view !== 'spring' || tab) return; if (l.length === 1) walk(l[0]); else if (l.length > 1) { map.over = true; draw(); } }
-  const l1 = i => Spring.can(i) && !Spring.done(i);
   const next = () => Spring.can(sel) ? sel : S().at;
   function walk(id) { if (!id || busy || Road.meet(id)) return; tab = ''; sel = id; map.over = false; map.go(id); if (Spring.can(id)) { S().at = id; Sound.play('pick'); } else Sound.play('bad'); draw(); $('#spring .body').scrollTop = 0; }
   function draw() {
     const M = Wallet.me, s = S(); $('#spcoins').textContent = M.coins; $('#spstars').textContent = Object.values(s.won).reduce((a, b) => a + b, 0); $('#spring').dataset.tab = tab; if (tab) return castle(); const L = LV(sel), A = AREAS[L.a], can = Spring.can(sel), st = Spring.stage(sel), done = Spring.done(sel), k = kept(), mine = k?.sp.sp === sel, lost = Spring.lock(sel), R = s.rival, here = st.rival;
     $('#spring h2').textContent = L.n; $('#spwhere').textContent = `${A.n}, level ${L.id}`; const [rate, rc] = Spring.rate(st.lv + st.tough), n = Spring.squad.length, more = Spring.helpers(st), hurt = s.hurt.length, rumour = SECRETS.findIndex((q, i) => q.road === L.a && !s.sec.includes(i));
     $('#spbox').innerHTML = (lost ? `<p class="splock">${art('shield')}${lost}</p>` : '') + `<div class="prize ${done ? 'got' : ''}">${medal(Spring.prizeIcon(L), done ? 'shut' : '')}<div><small>${done ? 'Prize taken' : L.hard ? 'Hard level. First win' : 'First win'}</small><b>${Spring.prizeText(L)}</b></div></div>`
-      + `<div class="brief">${brief(st)}${L.boss ? `<p class="modline"><b>${BOARDTEXT[L.boss][0]}.</b> ${BOARDTEXT[L.boss][1]}</p>` : ''}</div><p class="sptext">${L.t} You face ${foeText(st)}</p><p class="odds"><b class="${rc}">${rate}</b> Your army is level ${Spring.power}, theirs ${st.lv}${Road.odds(st)}. ${n} of yours can go${more ? `, and ${more} village ${more > 1 ? 'pawns help' : 'pawn helps'} out` : ''}${st.lend ? `. A ${nameOf(st.lend)} is lent to you` : ''}.</p>`
+      + `<div class="brief">${brief(st)}${L.boss ? `<p class="modline"><b>${BOARDTEXT[L.boss][0]}.</b> ${BOARDTEXT[L.boss][1]}</p>` : ''}</div>${tally.scout(st)}<p class="odds"><b class="${rc}">${rate}</b> Your army is level ${Spring.power}, theirs ${st.lv}${Road.odds(st)}. ${n} of yours can go${more ? `, and ${more} village ${more > 1 ? 'pawns help' : 'pawn helps'} out` : ''}${st.lend ? `. A ${nameOf(st.lend)} is lent to you` : ''}.</p>`
       + Road.box(sel, st) + (here ? rivalBox() : '') + (L.mod && s.worn.includes('twist') ? btn('twist', `Swap the fight twist${s.twist[sel] ? ' back' : ''}`) : '') + `<ul class="goals">${X.goals(st, [done > 0, done > 1, done > 2])}</ul><p class="sppay">${done ? `Again pays ${coin}${Math.round(st.reward * .35)}` : `Pays ${coin}${st.reward}, and ${coin}${st.perStar} a star`}, ${coin}${st.perWin} for each fight won.</p>`
       + (rumour >= 0 && can ? `<p class="rumour">${art('scroll')}<span>${SECRETS[rumour].c}</span></p>` : '')
       + (done && can ? `<div class="ways">${ahead(sel).map(i => btn('to-' + i, `<i class="nd md">${art(Spring.prizeIcon(LV(i)))}</i><span>${LV(i).n}<small>${AREAS[LV(i).a].n}. ${Spring.prizeText(LV(i))}</small></span>`)).join('')}</div>` : '')
@@ -111,7 +109,7 @@ function makeSpring(X) {
   function camp() { const s = S(); for (const [k, f] of G.figs) { const q = (k >> 4) * 8 + (k & 7); if (f.team || q >= YARD) continue; if (s.hurt.includes(q)) { f.root.rotation.z = 1.2; f.root.position.y = .18; } else if (!Spring.squad.includes(q) && f.type !== 6) f.root.scale.setScalar(.72); } }
   function started() { const st = X.stage, n = Spring.helpers(st), l = []; Road.hello(st, l, G); if (st.rival && G.X.rival >= 0) l.push(`${Spring.who(st.rival).n} is here. Look for the red ring.`); if (st.lend) l.push(`A ${nameOf(st.lend)} is lent to you for this level.`); if (n) l.push(`${n} village ${n > 1 ? 'pawns join' : 'pawn joins'} you.`); if (st.boardBoss) l.push(BOARDTEXT[st.boardBoss][1]); if (l.length) X.note(l.slice(0, 2).join(' ')); if (st.cards.includes('post')) X.sync(); }
   async function moved(o) {
-    const x = G.X, st = X.stage; if (o.fought && o.won === (o.side === 0) && o.king) x.kings = (x.kings || 0) + 1; const slain = x.slain; Road.track(x, o); Spring.track(x, o); if (x.slain && !slain) { Sound.play('win'); X.note(`${Spring.who(st.rival).n} is beaten. Win or lose, the trophy is yours.`); }
+    const x = G.X, st = X.stage; if (o.fought && o.won === (o.side === 0) && o.king) x.kings = (x.kings || 0) + 1; const slain = x.slain; Road.track(x, o); Spring.track(x, o); tally.moved(o); if (x.slain && !slain) { Sound.play('win'); X.note(`${Spring.who(st.rival).n} is beaten. Win or lose, the trophy is yours.`); }
     if (o.side === 0 && o.won && Chess.promo(o.m) && !S().promo) { S().promo = 1; Wallet.save(); }
     if (o.fought && st.cards.includes('promo')) { const w = o.won ? o.b : o.cs; if (G.S.b[w] === 1 && x.pw[w] >= 2) { const run = G.run, t = await new Promise(r => dialog('Your pawn has earned it', ['<p>Two fights won. For the rest of this level it becomes a:</p>'], [['Knight', () => r(2), GLYPH[2]], ['Bishop', () => r(3), GLYPH[3]]], 'promo')); if (run !== G.run) return; const f = G.figs.get(w); X.pieces.remove(f.root); G.S.b[w] = t; X.addPiece(t, 0, w); Sound.play('win'); X.arena.sparks.emit(pos(w).x, .4, pos(w).z, '#ffd24a', 40, { v: 2, up: 4, life: 1, size: .09 }); } }
   }
@@ -131,7 +129,7 @@ function makeSpring(X) {
   function pay(won, got, winner) {
     if (G.paid) return { coins: 0, got }; G.paid = true; X.store.set('springgame', null); if (G.ply < 2) return { coins: 0, got }; const st = X.stage, was = Spring.done(st.sp); G.fresh = won && !was; const now = got.filter(Boolean).length; let n = st.reward * (won ? was ? .35 : 1 : winner < 0 ? .4 : .3); if (won && now > was) n += st.perStar * (now - was); n = Math.round(n + st.perWin * G.X.wins); const r = Spring.settle(G, st, won, got, n); return { coins: r.gold, got, say: r.say };
   }
-  function over() { const id = X.stage.sp, st = X.stage, won = G.over.winner === 0; dialog(G.end[0], [G.end[1]], won ? [['On to the map', async () => { const first = G.fresh; await open(id); if (first && !S().todo.length) onward(id); }]] : [['To the map', () => open(id)], ['Try again', () => { if (S().todo.length) return open(id); X.begin(null, { stage: Spring.stage(id) }); }]]); }
+  const over = () => tally.over();
   const undoCard = () => !!X.stage?.sp && X.stage.cards.includes('undo') && !G.X?.used.undo, mayUndo = () => undoCard() && !G.busy && !G.over && G.hist.length > 1 && G.log.slice(-2).every(l => !l.r);
   function undo() { if (!mayUndo()) return; const h = G.hist[G.hist.length - 2]; G.hist.length -= 2; G.run++; X.tweens.length = 0; X.load(h); G.X.used.undo = 1; G.busy = false; $('#card').hidden = true; X.sync(); X.save(); X.turn(); X.note('You take that move back. The card is used up for this level.'); }
   function vis(on) { if (map) map.g.visible = on; }
