@@ -101,7 +101,7 @@ function makeTally(X, U) {
   /* The hurt pieces, when the infirmary or a prize can heal some of them: the choice is made right here. */
   function ward(root) {
     const box = root.querySelector('.ward'), s = S(), M = Wallet.me; if (!box) return; const i = s.todo.findIndex(q => q.k === 'heal'), q = s.todo[i], rest = () => s.hurt.length ? `${Spring.names(s.hurt).replace(/^./, c => c.toUpperCase())} ${s.hurt.length > 1 ? 'sit' : 'sits'} out the next level.` : 'Everyone is fit for the next level.'; if (!q || !s.hurt.length) { box.innerHTML = box.dataset.used ? `<p>${rest()}</p>` : ''; return; }
-    box.innerHTML = `<p><b>Who gets healed?</b> ${q.n > 1 ? `Pick ${q.n}, one at a time.` : 'Pick one.'} The others sit out the next level.</p><div class="chips">${s.hurt.map(p => `<button type="button" data-p="${p}"><i class="gl">${GLYPH[M.field[p]]}</i>${LOADOUT[M.field[p]].name}<small>${'abcdefgh'[p & 7]}${(p >> 3) + 1}</small></button>`).join('')}</div>`;
+    box.innerHTML = `<p><b>Who gets healed?</b> ${q.n > 1 ? `Pick ${q.n}, one at a time.` : 'Pick one.'} The others sit out the next level.</p><div class="chips">${s.hurt.map(p => `<button type="button" data-p="${p}"><i class="gl">${GLYPH[M.field[p]]}</i>${Crew.tag(p)}<small>${'abcdefgh'[p & 7]}${(p >> 3) + 1}</small></button>`).join('')}</div>`;
     box.onclick = e => { const b = e.target.closest('button'), p = +b?.dataset.p; if (!b || S() !== s || !s.hurt.includes(p) || !s.todo.includes(q)) return; s.hurt = s.hurt.filter(x => x !== p); if (--q.n < 1 || !s.hurt.length) s.todo.splice(s.todo.indexOf(q), 1); Spring.settleRest(); Wallet.save(); box.dataset.used = 1; Sound.play('heal'); ward(root); };
   }
   /* On to the map, through any choices still open there, and then along the road. */
