@@ -42,6 +42,7 @@ Both values are meant to be public. The rules decide who can read and change wha
 ## What's in it
 
 - The campaign: 30 levels on a branching map, with prizes to pick, pieces to unlock, injuries, cards, boss moves for your king, rivals and secrets
+- 42 cards in four families: Crown, Powder, Hedge and Road. Two of a kind give a small bonus and three a big one, and bosses wear a card you turned down
 - Your castle: twelve buildings to raise to level five. The mine digs gold, also while you are away, and the others make your whole army stronger
 - Road events between levels, and deals that make a level harder for an extra prize
 - Soldiers with names, records and scars, rivals to finish or spare, a scrapbook, and a picture of your army to share
@@ -77,6 +78,7 @@ Both values are meant to be public. The rules decide who can read and change wha
 | `js/hazards.js` | Chandeliers, trapdoors and fire |
 | `js/powers.js`, `js/awards.js` | How abilities look, and achievements |
 | `js/spring.js`, `js/springmap.js`, `js/springui.js` | The campaign: its rules and save, its map, and its screens |
+| `js/families.js`, `families.css` | The card families, their bonuses, and the cards bosses wear |
 | `js/castle.js`, `castle.css` | The castle on the map, and the look of its screens |
 | `js/soldiers.js` | Names and records of your pieces, rivals' posters, the scrapbook and the picture |
 | `js/events.js`, `js/tally.js`, `js/juice.js` | Road events and deals, the count after a level with its feats, and hit effects in fights |

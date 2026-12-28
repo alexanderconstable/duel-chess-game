@@ -195,7 +195,7 @@
       const A = pos(a), D = pos(cs), mid = A.clone().lerp(pos(b), Math.max(.3, 1 - .85 / A.distanceTo(D))); att.want = def.want = 1;
       const keep = { gt: orbit.gt.clone(), zoom: orbit.zoom }; orbit.gt.copy(D).lerp(mid, .5); orbit.gt.y = .6; orbit.push = .5;
       await travel(att, A, mid); if (run !== G.run) return; await wait(.3); if (run !== G.run) return;
-      won = await fight(att, def, run, a, cs); if (run !== G.run) return; const back = !won && !!stage?.sp && spring.retreat(att);
+      won = await fight(att, def, run, a, cs); if (run !== G.run) return; if (stage?.sp) { won = await Kin.after(won, att, def, run, a, cs, fight); if (run !== G.run) return; } const back = !won && !!stage?.sp && spring.retreat(att);
       orbit.push = .35; await wait(.35); if (run !== G.run) return;
       if (won) { shatter(def, att.type); await wait(.3); if (run !== G.run) return; await travel(att, mid, pos(b)); att.want = 0; Sound.play('place'); } else if (back) { def.want = att.want = 0; await travel(att, mid, A); home = true; } else { shatter(att, def.type); def.want = 0; await wait(.7); }
       if (run !== G.run) return; orbit.gt.copy(keep.gt); orbit.push = 0; note.r = won ? 'won' : 'lost'; const l = won ? def : att; if (!back) G.dead[l.team].push(l.type); if (l.type === 6) slain = l.team;
@@ -343,7 +343,7 @@
     st.classList.toggle('hot', !G.over && (chk || exp));
     st.textContent = G.over ? G.over.why : exp && me ? 'Their king is exposed. Strike!' : exp ? 'Your king is exposed' : chk ? (cfg.opp === 'two' ? TEAM[G.S.side].name + ' is in check' : me ? 'You are in check' : foe() + ' is in check') : cfg.opp === 'two' ? TEAM[G.S.side].name + ' to move' : me ? 'Your move' : cfg.opp === 'net' ? foe() + ' to move' : foe() + ' is thinking…';
     const ol = $('#log ol'), n = G.log.length; let h = ''; for (let i = 0; i < n; i += 2) h += `<li><i>${i / 2 + 1}</i>${[G.log[i], G.log[i + 1]].map(l => l ? `<span class="${l.r}">${l.s}</span>` : '<span></span>').join('')}</li>`; ol.innerHTML = h || '<p>No moves yet</p>'; ol.scrollTop = 1e6;
-    $('#t-undo').hidden = cfg.opp === 'net' || (!!stage && !spring.undoCard()); $('#t-season').hidden = !!stage; $('#t-undo').disabled = stage?.sp ? !spring.mayUndo() : !G.hist.length || (G.busy && !G.over);
+    Kin.hud(stage, G); $('#t-undo').hidden = cfg.opp === 'net' || (!!stage && !spring.undoCard()); $('#t-season').hidden = !!stage; $('#t-undo').disabled = stage?.sp ? !spring.mayUndo() : !G.hist.length || (G.busy && !G.over);
   }
   function undo() {
     if (stage?.sp) return spring.undo();
