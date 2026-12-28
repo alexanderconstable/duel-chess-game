@@ -478,7 +478,7 @@
     const w = await res; if (run !== G.run) return null; const D = arena.D, out = { w, hp: D.f[0].hp / D.f[0].max, foe: D.f[1].hp / D.f[1].max, time: D.t }; Sound.play(w ? 'lose' : 'win'); if (arena.score.me) Awards.fight(arena.score); return out;
   }
   const leaveDuel = to => { G.run++; sparring = false; runStop = null; arena.close(); tweens.length = 0; $('#wipe').classList.remove('on'); $('#hud').style.visibility = ''; show(to || 'trials'); };
-  const daily = () => { const g = store.get('game'), day = dayNow(); if (g?.daily === day && Trials.today === 1) return begin(g); if (Trials.today) return; (() => { Trials.begin(day); begin(null, { stage: dailyOf(day) }); }); };
+  const daily = () => { const g = store.get('game'), day = dayNow(); if (g?.daily === day && Trials.today === 1) return begin(g); if (Trials.today) return; Trials.begin(day); begin(null, { stage: dailyOf(day) }); };
   const trials = makeTrials({ $, art, dialog, show, esc, duel, leave: leaveDuel, daily, kept: () => store.get('game')?.daily === dayNow() && Trials.today === 1 });
   const spring = makeSpring({ $, $$, art, dialog, show, esc, G, scene, pieces, arena, camera, world, tween, wait, store, load, sync, save, turn, note, pos, addPiece, begin, guard: f => f() /* springui.js starts its levels through this */, goals, season, duel, leaveDuel, openCamp: () => openCamp(0), nodeName, nodeIcon, get stage() { return stage; }, get view() { return view; }, get mapC() { return mapC; }, get T() { return T; }, get tweens() { return tweens; }, forge(t) { armBack = () => spring.open(0, 'forge'); armT = t; armNode = 'A1'; show('arm'); } });
   $('#totrials').onclick = () => { Sound.wake(); show('trials'); };
