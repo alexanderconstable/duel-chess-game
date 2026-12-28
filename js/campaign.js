@@ -196,3 +196,36 @@ class CampaignMap {
   }
   pick(ray) { for (const o of this.nodes.values()) if (ray.intersectObject(o.n, true).length) return o.i; return -1; }
 }
+/* Draws the stops of a map that never changes in a handful of strokes. Every stop is a stone, a pad, a number, a prize and three stars, and drawing them one by one takes hundreds.
+   The stops themselves stay where they are, for painting, walking and picking (a ray finds hidden things too), but are not drawn: sync, called once the map has moved, copies where their parts are now.
+   Pictures (the numbers and the prizes) all go on one sheet of eight by eight. fold: groups that stand still, joined into one for the view of the whole map, where all of them are in sight anyway. */
+const vD = new THREE.Vector3();
+class StopBatch {
+  constructor(map) {
+    this.map = map; this.root = new THREE.Group(); map.g.add(this.root); this.solid = []; this.flat = []; this.herds = new Map(); this.M = new THREE.Matrix4(); this.X = new THREE.Vector3(); this.Y = new THREE.Vector3(); this.folds = []; this.whole = null; this.key = ''; this.over = false;
+    const up = [], sheet = document.createElement('canvas'), x = sheet.getContext('2d'), cells = new Map(); sheet.width = sheet.height = 1024;
+    for (const { n } of map.nodes.values()) { n.visible = false; for (const m of n.children) { const pic = m.material.map; if (!pic) { if (m.isMesh) this.solid.push([n, m]); continue; } if (!cells.has(pic)) { const c = cells.size; cells.set(pic, c); x.drawImage(pic.image, c % 8 * 128, (c >> 3) * 128); } (m.isSprite ? up : this.flat).push([n, m, cells.get(pic)]); } }
+    const near = (a, b) => a[0].position.z - b[0].position.z; this.flats = this.flat.sort(near).length; this.flat.push(...up.sort(near)); /* the far ones first, and the prizes over the numbers */
+    const t = new THREE.CanvasTexture(sheet), g = new THREE.BufferGeometry(), N = this.flat.length, uv = new Float32Array(N * 8), at = new Uint16Array(N * 6); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    this.flat.forEach(([, , c], i) => { const u = c % 8 / 8, v = 1 - ((c >> 3) + 1) / 8; uv.set([u, v + .125, u + .125, v + .125, u, v, u + .125, v], i * 8); at.set([0, 2, 1, 2, 3, 1].map(k => k + i * 4), i * 6); });
+    g.setAttribute('position', this.pos = new THREE.BufferAttribute(new Float32Array(N * 12), 3)); g.setAttribute('color', this.tint = new THREE.BufferAttribute(new Float32Array(N * 16).fill(1), 4)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(at, 1)); this.pos.setUsage(THREE.DynamicDrawUsage);
+    this.pics = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, vertexColors: true })); this.pics.frustumCulled = false; if (N) this.root.add(this.pics);
+  }
+  herd(m) { let G = this.herds.get(m.geometry); if (!G) this.herds.set(m.geometry, G = new Map()); let h = G.get(m.material); if (!h) { h = new THREE.InstancedMesh(m.geometry, m.material, this.solid.filter(q => q[1].geometry === m.geometry).length); h.instanceMatrix.setUsage(THREE.DynamicDrawUsage); h.castShadow = m.castShadow; h.receiveShadow = m.receiveShadow; h.frustumCulled = false; h.count = 0; G.set(m.material, h); this.root.add(h); } return h; }
+  sync(cam) {
+    const M = this.M, P = this.pos.array, C = this.tint.array, X = this.X.set(1, 0, 0).applyQuaternion(cam.quaternion), Y = this.Y.set(0, 1, 0).applyQuaternion(cam.quaternion); for (const h of this.root.children) if (h.isInstancedMesh) h.count = 0;
+    for (const { n } of this.map.nodes.values()) n.updateMatrix();
+    for (const [n, m] of this.solid) if (m.visible) { m.updateMatrix(); const h = this.herd(m); M.multiplyMatrices(n.matrix, m.matrix).toArray(h.instanceMatrix.array, h.count++ * 16); }
+    for (const h of this.root.children) if (h.isInstancedMesh) { h.visible = h.count > 0; h.instanceMatrix.updateRange.count = h.count * 16; h.instanceMatrix.needsUpdate = true; }
+    this.flat.forEach(([n, m], i) => { m.updateMatrix(); M.multiplyMatrices(n.matrix, m.matrix); const p = m.geometry.attributes.position; for (let k = 0; k < 4; k++) { if (!m.visible) vD.set(0, 0, 0); else if (i < this.flats) vD.fromBufferAttribute(p, k).applyMatrix4(M); else vD.setFromMatrixPosition(M).addScaledVector(X, (k % 2 - .5) * m.scale.x).addScaledVector(Y, (.5 - (k >> 1)) * m.scale.y); vD.toArray(P, (i * 4 + k) * 3); C[(i * 4 + k) * 4 + 3] = m.material.opacity; } }); this.pos.needsUpdate = this.tint.needsUpdate = true;
+    if (this.folds.length) this.fold(!!this.map.over);
+  }
+  fold(over) {
+    const key = over ? this.folds.map(g => +g.visible).join('') : this.key; if (over === this.over && key === this.key) return; this.over = over;
+    if (over && key !== this.key) { // join them again: other roads are open now
+      if (this.whole) { this.map.g.remove(this.whole); this.whole.children.forEach(o => o.geometry.dispose()); } this.key = key; this.whole = new THREE.Group(); this.map.g.add(this.whole); const by = new Map(); for (const g of this.folds) if (g.visible) for (const m of g.children) { by.has(m.material) || by.set(m.material, []); by.get(m.material).push(m); }
+      for (const [mat, l] of by) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const o = new Float32Array(l.reduce((s, m) => s + m.geometry.attributes[k].array.length, 0)); let i = 0; for (const m of l) { o.set(m.geometry.attributes[k].array, i); i += m.geometry.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(o, 3)); } const o = mesh(g, mat); o.castShadow = l[0].castShadow; this.whole.add(o); }
+    }
+    if (this.whole) this.whole.visible = over; for (const g of this.folds) for (const m of g.children) m.visible = !over;
+  }
+}

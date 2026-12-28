@@ -3,31 +3,32 @@ const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 class Burst {
   constructor(scene, geometry, material, n) {
-    this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ l: 0 })); this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    this.n = n; this.i = 0; this.top = 0; this.p = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, l: 0, m: 1, s: 0, g: 0, r: 0, floor: 0, drag: 0, sway: 0, spin: 0, lie: null, cx: 0, cz: 0, sa: 0, sr: 0, sw: 0, so: 0 })); this.o = new THREE.Object3D(); this.c = new THREE.Color();
     this.m = new THREE.InstancedMesh(geometry, material, n); this.m.frustumCulled = false; this.o.scale.setScalar(0); this.o.updateMatrix();
-    for (let i = 0; i < n; i++) { this.m.setMatrixAt(i, this.o.matrix); this.m.setColorAt(i, this.c.set('#fff')); } scene.add(this.m);
+    for (let i = 0; i < n; i++) { this.m.setMatrixAt(i, this.o.matrix); this.m.setColorAt(i, this.c.set('#fff')); } this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.count = 1; scene.add(this.m);
   }
+  /* top: one past the last bit still in the air. Only that many are moved, sent and drawn; at rest it is a single invisible one, which keeps the graphics card ready for the next. */
   emit(x, y, z, color, n, { v = 3, up = 2, life = .7, size = .08, g = 9, spread = .1, dx = 0, dz = 0, floor = 0, vel = null, at = null, drag = 0, sway = 0, spin = 7, even = false, lie = null, swirl = null } = {}) {
     /* color: one, or a list to pick from. vel, at: speed and place of particle k. sway: flutters. lie: angle it settles at. swirl: [turns, outward speed] round the middle. */
-    const many = Array.isArray(color); this.c.set(many ? color[0] : color);
+    const many = Array.isArray(color), R = Math.random, r = () => (R() - .5) * 2 * spread; this.c.set(many ? color[0] : color);
     for (let k = 0; k < n; k++) {
-      const i = this.i = (this.i + 1) % this.n, a = Math.random() * 6.283, s = Math.random() * v, r = () => (Math.random() - .5) * 2 * spread;
-      this.p[i] = { x: x + r(), y: y + r(), z: z + r(), vx: Math.cos(a) * s + dx, vy: up * (.3 + Math.random()), vz: Math.sin(a) * s + dz, l: life * (.6 + Math.random() * .6), m: life, s: size * (even ? .9 + Math.random() * .2 : .5 + Math.random()), g, r: Math.random() * 6, floor, drag, sway, spin, lie }; const q = this.p[i]; if (vel) [q.vx, q.vy, q.vz] = vel(k, n); if (at) { const o = at(k, n); q.x = x + o[0]; q.y = y + o[1]; q.z = z + o[2]; } if (swirl) { q.cx = x; q.cz = z; q.sa = Math.atan2(q.z - z, q.x - x); q.sr = Math.hypot(q.x - x, q.z - z); q.sw = swirl[0] * (.7 + Math.random() * .6); q.so = swirl[1] * (.5 + Math.random()); } else q.sw = 0; if (many) this.c.set(color[Math.floor(Math.random() * color.length)]);
+      const i = this.i = (this.i + 1) % this.n, a = R() * 6.283, s = R() * v, q = this.p[i]; if (i >= this.top) this.top = i + 1;
+      q.x = x + r(); q.y = y + r(); q.z = z + r(); q.vx = Math.cos(a) * s + dx; q.vy = up * (.3 + R()); q.vz = Math.sin(a) * s + dz; q.l = life * (.6 + R() * .6); q.m = life; q.s = size * (even ? .9 + R() * .2 : .5 + R()); q.g = g; q.r = R() * 6; q.floor = floor; q.drag = drag; q.sway = sway; q.spin = spin; q.lie = lie;
+      if (vel) [q.vx, q.vy, q.vz] = vel(k, n); if (at) { const o = at(k, n); q.x = x + o[0]; q.y = y + o[1]; q.z = z + o[2]; } if (swirl) { q.cx = x; q.cz = z; q.sa = Math.atan2(q.z - z, q.x - x); q.sr = Math.hypot(q.x - x, q.z - z); q.sw = swirl[0] * (.7 + R() * .6); q.so = swirl[1] * (.5 + R()); } else q.sw = 0; if (many) this.c.set(color[Math.floor(R() * color.length)]);
       this.m.setColorAt(i, this.c);
     }
-    this.m.instanceColor.needsUpdate = true;
+    const C = this.m.instanceColor; C.updateRange.offset = 0; C.updateRange.count = Math.max(C.updateRange.count, this.top * 3); C.needsUpdate = true;
   }
   tick(dt) {
-    const o = this.o; let any = false;
-    for (let i = 0; i < this.n; i++) {
-      const p = this.p[i]; if (p.l <= 0) continue; any = true; p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy *= f; p.vz *= f; } if (p.sway) { p.x += Math.sin(p.l * 5 + p.s * 90) * p.sway * dt; p.z += Math.cos(p.l * 4.3 + p.s * 70) * p.sway * dt; } if (p.sw) { p.sa += p.sw * dt; p.sr += p.so * dt; p.x = p.cx + Math.cos(p.sa) * p.sr; p.z = p.cz + Math.sin(p.sa) * p.sr; } const down = p.lie !== null && p.y <= p.floor + p.s * .5 && Math.abs(p.vy) < .9; if (!down) p.r += dt * p.spin;
+    const o = this.o, was = this.top; let top = 0; if (!was) return;
+    for (let i = 0; i < was; i++) {
+      const p = this.p[i]; if (p.l <= 0) continue; p.l -= dt; if (p.l > 0) top = i + 1; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy *= f; p.vz *= f; } if (p.sway) { p.x += Math.sin(p.l * 5 + p.s * 90) * p.sway * dt; p.z += Math.cos(p.l * 4.3 + p.s * 70) * p.sway * dt; } if (p.sw) { p.sa += p.sw * dt; p.sr += p.so * dt; p.x = p.cx + Math.cos(p.sa) * p.sr; p.z = p.cz + Math.sin(p.sa) * p.sr; } const down = p.lie !== null && p.y <= p.floor + p.s * .5 && Math.abs(p.vy) < .9; if (!down) p.r += dt * p.spin;
       if (p.y < p.floor + p.s * .4 && p.g > 0) { p.y = p.floor + p.s * .4; p.vy *= -.35; p.vx *= .7; p.vz *= .7; }
       o.position.set(p.x, p.y, p.z); if (down) o.rotation.set(p.lie, 0, p.s * 40, 'YXZ'); else o.rotation.set(p.r, p.r * .7, 0, 'XYZ'); o.scale.setScalar(p.l <= 0 ? 0 : p.s * Math.min(1, p.l / p.m * 2.2)); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix);
     }
-    if (any) this.m.instanceMatrix.needsUpdate = true;
+    this.top = top; this.m.count = Math.max(1, top); const M = this.m.instanceMatrix; M.updateRange.offset = 0; M.updateRange.count = Math.max(M.updateRange.count, was * 16); M.needsUpdate = true;
   }
 }
-
 /* The five ways a beaten piece can leave. Each has its own kind of particle, its own timing and its own sound. k is the scale: 1 in the hall, about half on the board. */
 class Knockouts {
   constructor(scene, sparks, chips) {
@@ -36,7 +37,7 @@ class Knockouts {
     this.pools = [this.lump, this.paper, this.petal, this.coin]; this.scene = scene; this.acts = []; this.thud = () => {};
   }
   clear() { this.jobs = []; for (const a of this.acts) this.drop(a.o); this.acts = []; }
-  drop(o) { this.scene.remove(o); o.traverse(m => { if (m.material?.userData.once) m.material.dispose(); }); }
+  drop(o) { this.scene.remove(o); o.traverse(m => { if (m.material?.userData.once) m.material.dispose(); if (m.userData.rest) m.geometry.dispose(); }); }
   /* Something on stage for d seconds: f(p, t, group) moves it, p running from 0 to 1. */
   act(d, x, y, z, parts, f, end) { const o = new THREE.Group(); o.position.set(x, y, z); o.add(...parts.filter(Boolean)); this.scene.add(o); const a = { d, t: 0, o, f, end }; this.acts.push(a); f(0, 0, o); return o; }
   /* A copy of the loser, standing up straight, to be frozen, flattened or carried off. */

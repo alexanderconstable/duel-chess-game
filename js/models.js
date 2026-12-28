@@ -200,7 +200,7 @@ function buildFigure(type, team, lv = TROOPS[team]?.[type] || 1) {
   let cape = null;
   if (type === 3 || type >= 5) {
     const [l, y, r] = CAPE[type], g = new THREE.PlaneGeometry(1, l, 8, 8); g.translate(0, -l / 2, 0);
-    cape = mesh(g, grand ? CAPEM[team] : M.cloth, 0, y, 0); cape.userData = { l, r, rest: Float32Array.from(g.attributes.position.array) }; body.add(cape); flutter(cape, 0, 0); cape.visible = grand;
+    cape = mesh(g, grand ? CAPEM[team] : M.cloth, 0, y, 0); cape.userData = { l, r, rest: Float32Array.from(g.attributes.position.array) }; body.add(cape); flutter(cape, 0, 0); cape.visible = grand; root.addEventListener('removed', () => cape.geometry.dispose()); // the only shape a figure does not share: let go of it when the figure leaves
   }
   const hand = s => { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(mesh(sph(.075, 14), M.body), mesh(tor(.058, .02), M.trim, 0, -.05, -.02, 1.2)); g.position.set(s * .42, H * .5, .12); g.visible = false; body.add(g); return g; };
   const R = hand(-1), L = hand(1), weapons = [WEAPON[arm](M)];

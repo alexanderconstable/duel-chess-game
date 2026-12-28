@@ -22,7 +22,7 @@
   /* Start near the sharpness this computer settled on last time, one step up in case it was only busy then. */
   const SHARP = Math.min(devicePixelRatio || 1, 2), SOFT = .7; let ratio = Math.max(SOFT, Math.min(SHARP, (store.get('sharp') || SHARP) * 1.15));
   const arena = new Arena(scene, camera, world);
-  const pieces = new THREE.Group(), marks = new THREE.Group(); scene.add(pieces, marks);
+  const pieces = new THREE.Group(), marks = new THREE.Group(); scene.add(pieces, marks); world.pieces = pieces;
   const pos = s => new THREE.Vector3((s & 7) - 3.5, 0, 3.5 - (s >> 4)), face0 = team => team ? 0 : Math.PI;
   const orbit = { yaw: 0, pitch: .7, dist: 13, gy: 0, gp: .7, zoom: 1, tgt: new THREE.Vector3(0, .1, 0), gt: new THREE.Vector3(0, .1, 0), push: 0 };
 
