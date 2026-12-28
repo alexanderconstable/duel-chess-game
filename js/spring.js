@@ -1,18 +1,27 @@
 /* The new campaign, tried out on one season. Thirty levels on a branching map, with prizes, unlocks, injuries, cards, boss moves, a rival and secrets.
    It has a save of its own. While the player is in here, its gold, army and upgrades stand in for the ones in the Wallet, so the shop round and the upgrade trees work as they are;
    whatever the Wallet writes down meanwhile still holds the real ones (see Wallet.whole). The map is drawn in springmap.js, the screens are run from springui.js. */
-const AREAS = { // n, strength, king's strength, how well they shoot, how far they think, gold for a win, for a star, for a fight won, fewest pieces you set out with
-  village: { n: 'The Village', lv: 1, skill: .06, level: 0, pay: [90, 10, 5], min: 3 }, stable: { n: 'Stable road', lv: 5, king: 8, skill: .2, level: 0, pay: [140, 15, 8], min: 4 }, abbey: { n: 'Abbey road', lv: 5, king: 8, skill: .2, level: 0, pay: [140, 15, 8], min: 4 },
-  cross: { n: 'The Crossroads', lv: 10, skill: .25, level: 0, pay: [200, 20, 10], min: 6 }, safe: { n: 'Safe road', lv: 12, skill: .25, level: 0, pay: [240, 20, 12], min: 6 }, cursed: { n: 'Cursed road', lv: 15, skill: .33, level: 1, pay: [360, 25, 15], min: 6 },
-  hidden: { n: 'Hidden road', lv: 14, skill: .3, level: 0, pay: [360, 25, 15], min: 6 }, castle: { n: 'Spring castle', lv: 15, king: 14, skill: .29, level: 1, pay: [850, 40, 15], min: 6 } };
+const AREAS = { // n, gold for a win, for a star, for a fight won, fewest pieces you set out with
+  village: { n: 'The Village', pay: [90, 10, 5], min: 3 }, stable: { n: 'Stable road', pay: [140, 15, 8], min: 4 }, abbey: { n: 'Abbey road', pay: [140, 15, 8], min: 4 },
+  cross: { n: 'The Crossroads', pay: [200, 20, 10], min: 6 }, safe: { n: 'Safe road', pay: [240, 20, 12], min: 6 }, cursed: { n: 'Cursed road', pay: [360, 25, 15], min: 6 },
+  hidden: { n: 'Hidden road', pay: [360, 25, 15], min: 6 }, castle: { n: 'Spring castle', pay: [850, 40, 15], min: 6 } };
+/* How strong the enemies of every level are: their level, how well they shoot, how far they think, and a king's own level. It climbs along each road. Whichever road is taken second is LATE levels stronger, because the army that walks it is too. */
+const LATE = 4, FOES = [
+  [1, .05, 0], [1, .12, 0], [2, .2, 0], [3, .27, 1],
+  [4, .32, 1], [5, .35, 0], [6, .38, 1], [7, .4, 1], [8, .42, 1], [8, .44, 1], [9, .44, 1, 10],
+  [4, .32, 1], [5, .35, 1], [6, .38, 1], [7, .4, 1], [8, .42, 1], [8, .44, 0], [9, .44, 1, 10],
+  [14, .52, 1], [14, .5, 1], [15, .52, 1], [16, .54, 1], [17, .56, 1],
+  [18, .6, 2], [19, .6, 0], [20, .65, 2], [20, .66, 2],
+  [18, .6, 2], [19, .64, 2],
+  [21, .64, 2, 18]];
 /* id, area, name, goal [kind, number, piece], army [-, pawns, knights, bishops, rooks, queens, king], line-up, prize, and anything else */
 const SPRING = [
-  [1, 'village', 'Meadow Gate', ['mate'], [0, 3, 0, 0, 0, 0, 1], 'line', ['gold', 60], { sky: 'dawn', skill: .02, t: 'A sleepy king with three pawns.' }],
+  [1, 'village', 'Meadow Gate', ['mate'], [0, 3, 0, 0, 0, 0, 1], 'line', ['gold', 60], { sky: 'dawn', t: 'A sleepy king with three pawns.' }],
   [2, 'village', 'Clover Lane', ['rout'], [0, 4, 0, 0, 0, 0, 1], 'scatter', ['pawn'], { t: 'Pawns are scattered everywhere.' }],
   [3, 'village', 'Robin\u2019s Green', ['flag', 2], [0, 5, 0, 0, 0, 0, 1], 'wedge', ['step'], { flag: 0x43, blocks: [0x42, 0x44], t: 'The flag is squeezed between two hedges.' }],
   [4, 'village', 'Mill Bridge', ['promote'], [0, 5, 0, 0, 0, 0, 1], 'checker', ['infirmary'], { blocks: [0x40, 0x41, 0x42, 0x45, 0x46, 0x47], sky: 'mist', t: 'A wall of hedges with one gap in the middle.' }],
   [5, 'stable', 'Muddy Paddock', ['hunt', 1, 2], [0, 5, 1, 0, 0, 0, 1], 'line', ['gold', 90], { t: 'You meet your first enemy knight.' }],
-  [6, 'stable', 'The Jumps', ['race', 28], [0, 5, 1, 0, 0, 0, 1], 'line', ['unlock', 2], { lend: 2, blocks: [0x32, 0x35, 0x41, 0x43, 0x44, 0x46], t: 'You borrow a knight, and hedges fill the middle. Knights jump over them.' }],
+  [6, 'stable', 'The Jumps', ['race', 32], [0, 5, 1, 0, 0, 0, 1], 'line', ['unlock', 2], { lend: 2, blocks: [0x32, 0x35, 0x41, 0x43, 0x44, 0x46], t: 'You borrow a knight, and hedges fill the middle. Knights jump over them.' }],
   [7, 'stable', 'Foal Field', ['few', 4], [0, 8, 0, 0, 0, 0, 1], 'mass', ['pawn'], { kind: 'horde', sky: 'dawn', map: 4, t: 'A horde of pawns.' }],
   [8, 'stable', 'Hay Barn', ['hold', 16], [0, 4, 2, 0, 0, 0, 1], 'flank', ['heal'], { kind: 'cavalry', sky: 'rain', t: 'The riders all come from one side.' }],
   [9, 'stable', 'Blacksmith\u2019s Ford', ['flag', 3], [0, 5, 1, 0, 0, 0, 1], 'guard', ['cards'], { hard: 1, star: 2, flag: 0x44, blocks: [0x30, 0x31, 0x36, 0x37], t: 'A champion knight guards the ford.' }],
@@ -23,15 +32,15 @@ const SPRING = [
   [14, 'abbey', 'Bell Tower', ['hold', 16], [0, 4, 0, 2, 0, 0, 1], 'line', ['step'], { mod: 'fog', sky: 'mist', kind: 'clergy', t: 'Fog rolls through the fights.' }],
   [15, 'abbey', 'Candle Walk', ['promote'], [0, 5, 0, 1, 0, 0, 1], 'flank', ['gold', 90], { mod: 'dark', sky: 'night', t: 'The candles are out, so fights are dark.' }],
   [16, 'abbey', 'Herb Garden', ['few', 4], [0, 6, 0, 1, 0, 0, 1], 'wedge', ['pawn'], { mod: 'vamp', blocks: [0x42, 0x35, 0x46, 0x31], white: 0x42, t: 'The herbs heal whoever lands a hit.' }],
-  [17, 'abbey', 'Flooded Crypt', ['race', 28], [0, 5, 0, 2, 0, 0, 1], 'guard', ['cards'], { hard: 1, mod: 'ice', sky: 'rain', kind: 'clergy', t: 'The floor is wet, and everyone slides.' }],
+  [17, 'abbey', 'Flooded Crypt', ['race', 32], [0, 5, 0, 2, 0, 0, 1], 'guard', ['cards'], { hard: 1, mod: 'ice', sky: 'rain', kind: 'clergy', t: 'The floor is wet, and everyone slides.' }],
   [18, 'abbey', 'The Rain King', ['mate'], [0, 4, 0, 3, 0, 0, 1], 'guard', ['boss', 'storm'], { boss: 'rain', kind: 'clergy', sky: 'rain', t: 'Puddles close squares while you play.' }],
   [19, 'cross', 'Broken Signpost', ['mate'], [0, 6, 1, 1, 0, 0, 1], 'line', ['forge'], { kind: 'mirror', sky: 'mist', t: 'Somebody has been studying you.' }],
-  [20, 'safe', 'Picnic Hill', ['rout'], [0, 6, 1, 1, 0, 0, 1], 'scatter', ['gold', 120], { t: 'Weak enemies and no twist.' }],
+  [20, 'safe', 'Picnic Hill', ['rout'], [0, 6, 1, 1, 0, 0, 1], 'scatter', ['gold', 120], { t: 'The gentler road, with no twist.' }],
   [21, 'safe', 'Beekeeper\u2019s Bridge', ['few', 5], [0, 6, 1, 1, 0, 0, 1], 'line', ['step'], { blocks: [0x40, 0x41, 0x42, 0x45, 0x46, 0x47], sky: 'dawn', t: 'A narrow crossing.' }],
   [22, 'safe', 'Tulip Fields', ['promote'], [0, 5, 1, 2, 0, 0, 1], 'line', ['pawn'], { t: 'A wide open board.' }],
   [23, 'safe', 'Market Gate', ['march', 6], [0, 6, 2, 1, 0, 0, 1], 'checker', ['gold', 260], { blocks: [0x31, 0x43, 0x35, 0x47], t: 'They stand in a chequered line.' }],
   [24, 'cursed', 'Crooked Tree', ['hunt', 2, 2], [0, 5, 2, 1, 0, 0, 1], 'wedge', ['step'], { mod: 'fog', sky: 'mist', t: 'Two targets in the fog.' }],
-  [25, 'cursed', 'Thorn Gate', ['race', 30], [0, 5, 1, 2, 0, 0, 1], 'guard', ['gem', 1], { mod: 'glass', blocks: [0x40, 0x47, 0x33, 0x34], t: 'Everyone has half their health.' }],
+  [25, 'cursed', 'Thorn Gate', ['race', 40], [0, 5, 1, 2, 0, 0, 1], 'guard', ['gem', 1], { mod: 'glass', blocks: [0x40, 0x47, 0x33, 0x34], t: 'Everyone has half their health.' }],
   [26, 'cursed', 'Black Orchard', ['hold', 18], [0, 6, 2, 2, 0, 0, 1], 'flank', ['gold', 260], { mod: 'dark', sky: 'night', t: 'Lights out in every fight.' }],
   [27, 'cursed', 'Witch\u2019s Well', ['few', 5], [0, 5, 1, 0, 1, 0, 1], 'guard', ['crossbow'], { hard: 1, star: 4, up: 6, sky: 'night', t: 'One huge champion, a rook.' }],
   [28, 'hidden', 'Fox Hole', ['flag', 3], [0, 5, 1, 2, 0, 0, 1], 'scatter', ['healall'], { mod: 'heads', flag: 0x43, sky: 'dawn', t: 'Only headshots hurt much.' }],
@@ -181,14 +190,16 @@ const Spring = {
   prizeIcon(L) { return { gold: 'bag', pawn: 'friends', step: 'star', knightstep: 'star', infirmary: 'heal', unlock: 'trophy', heal: 'heal', healall: 'heal', cards: 'scroll', forge: 'auto', gem: 'orbs', crossbow: 'target', backdoor: 'scroll', boss: 'crown' }[L.prize[0]]; },
 
   /* ---------- a level, ready to play: the same kind of thing as an entry of STAGES ---------- */
+  late(id) { const f = this.S.first, a = LV(id).a; return f === 'hare' && a === 'abbey' || f === 'rain' && a === 'stable'; },
+  foes(id) { const [lv, skill, think, king] = FOES[id - 1], m = this.late(id) ? LATE : 0; return { lv: lv + m, king: king ? king + m : 0, skill: skill + m * .015, think }; },
   stage(id) {
-    const L = LV(id), A = AREAS[L.a], S = this.S, w = c => S.worn.includes(c), more = w('blood') ? 3 : 0, lv = A.lv + more, army = [...L.army], goal = { ...L.goal }; let mod = S.twist[id] && w('twist') ? S.twist[id] : L.mod; if (w('tfog') && (mod === 'fog' || mod === 'dark')) mod = '';
+    const L = LV(id), A = AREAS[L.a], foe = this.foes(id), S = this.S, w = c => S.worn.includes(c), more = w('blood') ? 3 : 0, lv = foe.lv + more, army = [...L.army], goal = { ...L.goal }; let mod = S.twist[id] && w('twist') ? S.twist[id] : L.mod; if (w('tfog') && (mod === 'fog' || mod === 'dark')) mod = '';
     const size = () => army.reduce((a, b) => a + b) - 1; if (w('crowd')) army[1]++; if (id === 30 && S.back) { army[2]--; army[3]--; }
     const R = S.rival, here = R && R.at === id && !L.boss && L.a !== 'village' && L.kind !== 'mirror', rt = here && (R.i < 0 ? QUILL : RIVALS2[R.i])[0]; if (here && !army[rt]) { const x = [2, 3, 1].find(t => army[t] && !(goal.k === 'hunt' && goal.t === t)); army[x]--; army[rt]++; }
     if (goal.k === 'rout') goal.n = size(); if (goal.k === 'hunt') goal.n = Math.min(goal.n, army[goal.t]); if (w('short')) { if (goal.k === 'race') goal.n += 5; else if (goal.k === 'few') goal.n++; else if (goal.k === 'hold') goal.n -= 4; else if (goal.k === 'flag') goal.n = Math.max(1, goal.n - 1); else if (goal.k === 'march') goal.n--; else if (goal.k === 'rout') goal.n = Math.max(2, goal.n - 2); }
-    const troops = Object.fromEntries([1, 2, 3, 4, 5, 6].map(t => [t, lv])); if (A.king && L.boss) troops[6] = A.king + more; if (L.star) troops[L.star] = lv + (L.up || 5); const n = size(), fast = ['fast', goal.k === 'race' ? goal.n - 6 : 24 + n], few = ['few', goal.k === 'few' ? Math.max(1, goal.n - 2) : 2 + Math.floor(n / 4)], brave = ['brave', Math.max(2, Math.round(n * .45))], extra = goal.k === 'hold' ? [brave, few] : goal.k === 'race' ? [fast, brave] : id % 2 ? [fast, few] : [few, brave];
+    const troops = Object.fromEntries([1, 2, 3, 4, 5, 6].map(t => [t, lv])); if (foe.king) troops[6] = foe.king + more; if (L.star) troops[L.star] = lv + (L.up || 5); const n = size(), fast = ['fast', goal.k === 'race' ? goal.n - 6 : 24 + n], few = ['few', goal.k === 'few' ? Math.max(1, goal.n - 2) : 2 + Math.floor(n / 4)], brave = ['brave', Math.max(2, Math.round(n * .45))], extra = goal.k === 'hold' ? [brave, few] : goal.k === 'race' ? [fast, brave] : id % 2 ? [fast, few] : [few, brave];
     const kit = L.boss && { hare: { w: 0, d: 0, moves: ['charge'], calm: 1.4, stun: S.first === 'rain' ? 3 : 0 }, rain: { w: 0, d: 1, moves: ['storm'], calm: 1.4, pillars: S.first === 'hare' ? 4 : 7 }, spring: { w: 0, d: 9, moves: ['pack', 'storm', 'charge'], second: true, calm: 1.8, up: .2, pillars: 5 } }[L.boss];
-    return Road.stage({ i: 1000 + id, sp: id, w: 0, k: 0, boss: !!L.boss, kit: kit || null, lv, army, kind: L.kind, form: L.form, goal, flag: L.flag, blocks: L.blocks, white: L.white || 0, mod, troops, alts: [], star: L.star || (L.boss ? 6 : 0), extra, n: L.n, t: L.t, level: A.level, map: L.map ?? id % PLAYMAPS, world: L.a === 'abbey' ? 3 : L.a === 'cursed' ? 5 : L.boss ? 1 : id % 5, season: 'spring' + (L.a === 'stable' && S.first === 'rain' && !L.sky ? '-rain' : L.sky && '-' + L.sky), skill: L.skill ?? A.skill, reward: Math.round(A.pay[0] * (L.boss && id < 30 ? 2.6 : 1)), perStar: A.pay[1], perWin: A.pay[2], cards: [...S.worn], seal: S.seal, rival: here ? { ...R } : null, boardBoss: L.boss || '', min: A.min, lend: L.lend || 0 }, L);
+    return Road.stage({ i: 1000 + id, sp: id, w: 0, k: 0, boss: !!L.boss, kit: kit || null, lv, army, kind: L.kind, form: L.form, goal, flag: L.flag, blocks: L.blocks, white: L.white || 0, mod, troops, alts: [], star: L.star || (L.boss ? 6 : 0), extra, n: L.n, t: L.t, level: foe.think, map: L.map ?? id % PLAYMAPS, world: L.a === 'abbey' ? 3 : L.a === 'cursed' ? 5 : L.boss ? 1 : id % 5, season: 'spring' + (L.a === 'stable' && S.first === 'rain' && !L.sky ? '-rain' : L.sky && '-' + L.sky), skill: foe.skill, reward: Math.round(A.pay[0] * (L.boss && id < 30 ? 2.6 : 1)), perStar: A.pay[1], perWin: A.pay[2], cards: [...S.worn], seal: S.seal, rival: here ? { ...R } : null, boardBoss: L.boss || '', min: A.min, lend: L.lend || 0 }, L);
   },
   /* Your side as it will stand: who comes from which home square, who is lent, and who joins from the village. */
   lineup(st) {
@@ -253,7 +264,7 @@ const Spring = {
   wear(c) { const S = this.S; if (S.worn.includes(c)) S.worn = S.worn.filter(x => x !== c); else if (S.worn.length < this.carry()) S.worn.push(c); else return false; Wallet.save(); return true; },
 
   /* ---------- rivals ---------- */
-  who(r = this.S.rival) { const [t, n, scar, trait, line] = r.i < 0 ? QUILL : RIVALS2[r.i]; return { t, n, scar, trait, line, T: TRAITS[trait], lv: AREAS[LV(r.at).a].lv + r.up }; },
+  who(r = this.S.rival) { const [t, n, scar, trait, line] = r.i < 0 ? QUILL : RIVALS2[r.i]; return { t, n, scar, trait, line, T: TRAITS[trait], lv: this.foes(r.at).lv + r.up }; },
   rivals(G, st, won, say) {
     const S = this.S, X = G.X; if (X.slain && S.rival) { this.beaten(say); return; } if (S.rival && st.rival && X.rival >= 0) S.rival.hp = 1, S.rival.trap = 0;
     if (!S.rival && !S.calm && !st.boss && AREAS[LV(st.sp).a] !== AREAS.village && !this.wasEasy) { let s = 0, k = 1; for (const q in X.kills) if (X.kills[q] > k && G.S.b[q] && (G.S.b[q] & 7) < 5 && G.S.b[q] >> 3 === 1) { k = X.kills[q]; s = +q; } if (s) { const t = G.S.b[s] & 7, l = RIVALS2.map((r, i) => i).filter(i => RIVALS2[i][0] === t && !S.met.includes(i)); if (l.length) { const i = l[Math.random() * l.length | 0]; S.rival = { i, up: k > 3 ? 6 : k > 2 ? 4 : 2, at: st.sp, trap: 0, hp: 1 }; S.met.push(i); S.todo.push({ k: 'rival', n: k }); return; } } }
