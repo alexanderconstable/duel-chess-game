@@ -12,7 +12,7 @@
   const G = { S: null, log: [], dead: [[], []], seen: {}, hist: [], last: null, base: null, rec: [], paid: false, ply: 0, busy: false, over: null, run: 0, sel: -1, cur: -1, figs: new Map(), moves: [] };
   let view = 'menu', T = 0, stage = null, net = null, table = null; // stage: the campaign level being played
   const lvl = () => stage ? stage.level : cfg.level, skill = () => stage ? stage.skill : LEVELS[cfg.level].skill, watching = () => cfg.duel === 'watch' && !stage;
-  const odds = () => stage ? table || (table = oddsTable(stage.force || Wallet.me.troops, stage.troops)) : ODDS, oddsOf = (side, a, d, S = G.S) => Chess.win(S, side, a, d, odds());
+  const odds = () => stage ? table || (table = oddsTable(stage.force || (Spring.on ? Spring.rated : Wallet.me.troops), stage.troops)) : ODDS, oddsOf = (side, a, d, S = G.S) => Chess.win(S, side, a, d, odds());
 
   /* ---------- scene ---------- */
   let renderer;

@@ -41,7 +41,10 @@ Both values are meant to be public. The rules decide who can read and change wha
 
 ## What's in it
 
-- The campaign: 30 levels on a branching map, with prizes to pick, pieces to unlock, injuries, cards, a home castle, boss moves for your king, rivals and secrets
+- The campaign: 30 levels on a branching map, with prizes to pick, pieces to unlock, injuries, cards, boss moves for your king, rivals and secrets
+- Your castle: twelve buildings to raise to level five. The mine digs gold, also while you are away, and the others make your whole army stronger
+- Road events between levels, and deals that make a level harder for an extra prize
+- 22 feats, such as a pawn beating a rook, that pay a little gold
 - The classic campaign of 500 levels: four seasons, then hell, with a shop round between levels and goals of their own, such as holding a flag square
 - An upgrade tree for each kind of piece, with abilities, and scopes to buy with gold, from 1.5x dots to an 8x sniper scope
 - Ascension: start the campaign over for crowns, and spend them on blessings that last for good
@@ -73,6 +76,8 @@ Both values are meant to be public. The rules decide who can read and change wha
 | `js/hazards.js` | Chandeliers, trapdoors and fire |
 | `js/powers.js`, `js/awards.js` | How abilities look, and achievements |
 | `js/spring.js`, `js/springmap.js`, `js/springui.js` | The campaign: its rules and save, its map, and its screens |
+| `js/castle.js`, `castle.css` | The castle on the map, and the look of its screens |
+| `js/events.js`, `js/tally.js`, `js/juice.js` | Road events and deals, the count after a level with its feats, and hit effects in fights |
 | `js/campaign.js`, `js/ascend.js` | The classic campaign, and ascension |
 | `js/world.js`, `js/models.js`, `js/themes.js` | Valley, hall, pieces and their looks |
 | `js/cosmetics.js`, `js/sights.js`, `js/shots.js` | Shop, player's account, scopes, and the shop's pictures |
